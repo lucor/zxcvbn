@@ -19,7 +19,6 @@ import (
 	"compress/gzip"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,7 +28,7 @@ import (
 func bindataRead(data []byte, name string) ([]byte, error) {
 	gz, err := gzip.NewReader(bytes.NewBuffer(data))
 	if err != nil {
-		return nil, fmt.Errorf("Read %q: %v", name, err)
+		return nil, fmt.Errorf("read %q: %v", name, err)
 	}
 
 	var buf bytes.Buffer
@@ -37,7 +36,7 @@ func bindataRead(data []byte, name string) ([]byte, error) {
 	clErr := gz.Close()
 
 	if err != nil {
-		return nil, fmt.Errorf("Read %q: %v", name, err)
+		return nil, fmt.Errorf("read %q: %v", name, err)
 	}
 	if clErr != nil {
 		return nil, err
@@ -92,7 +91,7 @@ func dataDvorakJson() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "data/Dvorak.json", size: 8398, mode: os.FileMode(420), modTime: time.Unix(1452717629, 0)}
+	info := bindataFileInfo{name: "data/Dvorak.json", size: 8398, mode: os.FileMode(0o644), modTime: time.Unix(1452717629, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -112,7 +111,7 @@ func dataEnglishJson() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "data/English.json", size: 341560, mode: os.FileMode(420), modTime: time.Unix(1452717629, 0)}
+	info := bindataFileInfo{name: "data/English.json", size: 341560, mode: os.FileMode(0o644), modTime: time.Unix(1452717629, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -132,7 +131,7 @@ func dataFemalenamesJson() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "data/FemaleNames.json", size: 53909, mode: os.FileMode(420), modTime: time.Unix(1452717629, 0)}
+	info := bindataFileInfo{name: "data/FemaleNames.json", size: 53909, mode: os.FileMode(0o644), modTime: time.Unix(1452717629, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -152,7 +151,7 @@ func dataKeypadJson() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "data/Keypad.json", size: 1639, mode: os.FileMode(420), modTime: time.Unix(1452717629, 0)}
+	info := bindataFileInfo{name: "data/Keypad.json", size: 1639, mode: os.FileMode(0o644), modTime: time.Unix(1452717629, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -172,7 +171,7 @@ func dataL33tJson() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "data/L33t.json", size: 477, mode: os.FileMode(420), modTime: time.Unix(1452717629, 0)}
+	info := bindataFileInfo{name: "data/L33t.json", size: 477, mode: os.FileMode(0o644), modTime: time.Unix(1452717629, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -192,7 +191,7 @@ func dataMackeypadJson() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "data/MacKeypad.json", size: 1744, mode: os.FileMode(420), modTime: time.Unix(1452717629, 0)}
+	info := bindataFileInfo{name: "data/MacKeypad.json", size: 1744, mode: os.FileMode(0o644), modTime: time.Unix(1452717629, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -212,7 +211,7 @@ func dataMalenamesJson() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "data/MaleNames.json", size: 11791, mode: os.FileMode(420), modTime: time.Unix(1452717629, 0)}
+	info := bindataFileInfo{name: "data/MaleNames.json", size: 11791, mode: os.FileMode(0o644), modTime: time.Unix(1452717629, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -232,7 +231,7 @@ func dataPasswordsJson() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "data/Passwords.json", size: 67534, mode: os.FileMode(420), modTime: time.Unix(1452717629, 0)}
+	info := bindataFileInfo{name: "data/Passwords.json", size: 67534, mode: os.FileMode(0o644), modTime: time.Unix(1452717629, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -252,7 +251,7 @@ func dataQwertyJson() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "data/Qwerty.json", size: 8398, mode: os.FileMode(420), modTime: time.Unix(1452717629, 0)}
+	info := bindataFileInfo{name: "data/Qwerty.json", size: 8398, mode: os.FileMode(0o644), modTime: time.Unix(1452717629, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -272,7 +271,7 @@ func dataSurnamesJson() (*asset, error) {
 		return nil, err
 	}
 
-	info := bindataFileInfo{name: "data/Surnames.json", size: 396413, mode: os.FileMode(420), modTime: time.Unix(1452717629, 0)}
+	info := bindataFileInfo{name: "data/Surnames.json", size: 396413, mode: os.FileMode(0o644), modTime: time.Unix(1452717629, 0)}
 	a := &asset{bytes: bytes, info: info}
 	return a, nil
 }
@@ -345,11 +344,13 @@ var _bindata = map[string]func() (*asset, error){
 // directory embedded in the file by go-bindata.
 // For example if you run go-bindata on data/... and data contains the
 // following hierarchy:
-//     data/
-//       foo.txt
-//       img/
-//         a.png
-//         b.png
+//
+//	data/
+//	  foo.txt
+//	  img/
+//	    a.png
+//	    b.png
+//
 // then AssetDir("data") would return []string{"foo.txt", "img"}
 // AssetDir("data/img") would return []string{"a.png", "b.png"}
 // AssetDir("foo.txt") and AssetDir("notexist") would return an error
@@ -410,7 +411,7 @@ func RestoreAsset(dir, name string) error {
 	if err != nil {
 		return err
 	}
-	err = ioutil.WriteFile(_filePath(dir, name), data, info.Mode())
+	err = os.WriteFile(_filePath(dir, name), data, info.Mode())
 	if err != nil {
 		return err
 	}

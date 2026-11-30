@@ -1,8 +1,8 @@
 package entropy
 
 import (
-	"go.lucor.dev/zxcvbn/match"
 	"github.com/stretchr/testify/assert"
+	"go.lucor.dev/zxcvbn/match"
 	"testing"
 )
 
