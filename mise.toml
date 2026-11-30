@@ -1,0 +1,30 @@
+[tools]
+go = "1.27.4"
+
+[tasks.setup]
+description = "Download Go module dependencies"
+run = "go mod download"
+
+[tasks.fmt]
+description = "Format Go source files"
+run = "go fmt ./..."
+
+[tasks.lint]
+description = "Run Go static checks"
+run = ["go vet ./...", "go tool staticcheck ./..."]
+
+[tasks.vuln]
+description = "Run the Go vulnerability check"
+run = "go tool govulncheck ./..."
+
+[tasks.test]
+description = "Run unit tests"
+run = "go test ./..."
+
+[tasks.test-race]
+description = "Run tests with the race detector"
+run = "go test -race ./..."
+
+[tasks.check]
+description = "Run routine validation"
+run = "test -z \"$(gofmt -l .)\" && go vet ./... && go tool staticcheck ./... && go test ./..."

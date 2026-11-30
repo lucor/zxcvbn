@@ -88,6 +88,22 @@ Use zxcvbn_test.go to check how close to feature parity the project is.
 
 Version `v0.0.0` introduces the `go.lucor.dev/zxcvbn` module path.
 
+------------------------------------------------------------------------
+
+Development
+------------------------------------------------------------------------
+
+Routine tasks use [mise](https://mise.jdx.dev):
+
+```sh
+mise run setup   # download module dependencies
+mise run fmt     # format source files
+mise run lint    # go vet + staticcheck
+mise run vuln    # check dependencies for known vulnerabilities
+mise run test    # run tests
+mise run check   # format check, lint, and tests
+```
+
 ## License
 
 MIT. See [LICENSE.txt](LICENSE.txt) for the license and copyright notices.
