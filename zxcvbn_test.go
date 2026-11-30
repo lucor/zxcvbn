@@ -3,6 +3,8 @@ package zxcvbn
 import (
 	"math"
 	"testing"
+
+	"go.lucor.dev/zxcvbn/match"
 )
 
 /**
@@ -52,6 +54,91 @@ func TestPasswordStrength(t *testing.T) {
 	runTest(t, "eheuczkqyq", float64(42.813))
 	runTest(t, "rWibMFACxAUGZmxhVncy", float64(104.551))
 	runTest(t, "Ba9ZyWABu99[BK#6MBgbH88Tofv)vs$", float64(161.278))
+}
+
+func TestPasswordStrengthRegression(t *testing.T) {
+	tests := []struct {
+		name     string
+		password string
+		matcher  string
+		pattern  string
+		entropy  float64
+		score    int
+	}{
+		{
+			name:     "dictionary",
+			password: "password",
+			matcher:  "Passwords",
+			pattern:  "dictionary",
+			entropy:  0,
+			score:    0,
+		},
+		{
+			name:     "spatial",
+			password: "qwerty",
+			matcher:  "SPATIAL",
+			pattern:  "spatial",
+			entropy:  12.424,
+			score:    0,
+		},
+		{
+			name:     "repeat",
+			password: "aaaa",
+			matcher:  "REPEAT",
+			pattern:  "repeat",
+			entropy:  6.7,
+			score:    0,
+		},
+		{
+			name:     "sequence",
+			password: "abcdef",
+			matcher:  "SEQ",
+			pattern:  "sequence",
+			entropy:  2.585,
+			score:    0,
+		},
+		{
+			name:     "leet",
+			password: "p@ssw0rd",
+			matcher:  "l33t",
+			pattern:  "dictionary",
+			entropy:  0,
+			score:    0,
+		},
+		{
+			name:     "date separator",
+			password: "1/1/1990",
+			matcher:  "DATESEP",
+			pattern:  "bruteforce",
+			entropy:  43.41,
+			score:    4,
+		},
+		{
+			name:     "date without separator",
+			password: "01011990",
+			matcher:  "DATEWITHOUT",
+			pattern:  "bruteforce",
+			entropy:  26.575,
+			score:    1,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			result := PasswordStrength(test.password, nil, func(matcher match.Matcher) bool {
+				return matcher.ID != test.matcher
+			})
+			if result.Entropy != test.entropy {
+				t.Errorf("entropy = %v, want %v", result.Entropy, test.entropy)
+			}
+			if result.Score != test.score {
+				t.Errorf("score = %d, want %d", result.Score, test.score)
+			}
+			if len(result.MatchSequence) == 0 || result.MatchSequence[0].Pattern != test.pattern {
+				t.Errorf("match sequence = %#v, want first pattern %q", result.MatchSequence, test.pattern)
+			}
+		})
+	}
 }
 
 var formatString = "%s : error should be less than %.2f Acctual error: %.4f Expected entropy %.4f Actual entropy %.4f \n"
