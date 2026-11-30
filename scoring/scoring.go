@@ -2,11 +2,12 @@ package scoring
 
 import (
 	"fmt"
+	"math"
+	"slices"
+
 	"go.lucor.dev/zxcvbn/entropy"
 	"go.lucor.dev/zxcvbn/match"
-	"go.lucor.dev/zxcvbn/utils/math"
-	"math"
-	"sort"
+	zxcvbnmath "go.lucor.dev/zxcvbn/utils/math"
 )
 
 const (
@@ -15,7 +16,7 @@ const (
 	//adjust for your site accordingly if you use another hash function, possibly by
 	//several orders of magnitude!
 	singleGuess     float64 = 0.010
-	numAttackers    float64 = 100 //Cores used to make guesses
+	numAttackers    float64 = 100 // Cores used to make guesses
 	secondsPerGuess float64 = singleGuess / numAttackers
 )
 
@@ -39,7 +40,10 @@ MinimumEntropyMatchSequence returns the minimum entropy
 func MinimumEntropyMatchSequence(password string, matches []match.Match) MinEntropyMatch {
 	bruteforceCardinality := float64(entropy.CalcBruteForceCardinality(password))
 	upToK := make([]float64, len(password))
-	backPointers := make([]match.Match, len(password))
+	var backPointers []match.Match
+	if len(matches) > 0 {
+		backPointers = make([]match.Match, len(password))
+	}
 
 	for k := 0; k < len(password); k++ {
 		upToK[k] = get(upToK, k-1) + math.Log2(bruteforceCardinality)
@@ -50,7 +54,7 @@ func MinimumEntropyMatchSequence(password string, matches []match.Match) MinEntr
 			}
 
 			i, j := match.I, match.J
-			//see if best entropy up to i-1 + entropy of match is less that current min at j
+			// see if best entropy up to i-1 + entropy of match is less that current min at j
 			upTo := get(upToK, i-1)
 			candidateEntropy := upTo + match.Entropy
 
@@ -62,41 +66,43 @@ func MinimumEntropyMatchSequence(password string, matches []match.Match) MinEntr
 		}
 	}
 
-	//walk backwards and decode the best sequence
+	// Walk backward to collect the selected matches in reverse order.
 	var matchSequence []match.Match
-	passwordLen := len(password)
-	passwordLen--
-	for k := passwordLen; k >= 0; {
-		match := backPointers[k]
-		if match.Pattern != "" {
-			matchSequence = append(matchSequence, match)
-			k = match.I - 1
-
-		} else {
-			k--
+	if len(matches) > 0 {
+		for k := len(password) - 1; k >= 0; {
+			match := backPointers[k]
+			if match.Pattern != "" {
+				matchSequence = append(matchSequence, match)
+				k = match.I - 1
+			} else {
+				k--
+			}
 		}
-
 	}
-	sort.Sort(match.Matches(matchSequence))
-
 	makeBruteForceMatch := func(i, j int) match.Match {
-		return match.Match{Pattern: "bruteforce",
+		return match.Match{
+			Pattern: "bruteforce",
 			I:       i,
 			J:       j,
 			Token:   password[i : j+1],
-			Entropy: math.Log2(math.Pow(bruteforceCardinality, float64(j-i)))}
-
+			Entropy: math.Log2(math.Pow(bruteforceCardinality, float64(j-i))),
+		}
 	}
 
+	// Reverse the selected matches while filling gaps with brute-force matches.
 	k := 0
 	var matchSequenceCopy []match.Match
-	for _, match := range matchSequence {
-		i, j := match.I, match.J
-		if i-k > 0 {
-			matchSequenceCopy = append(matchSequenceCopy, makeBruteForceMatch(k, i-1))
+	if len(password) > 0 {
+		matchSequenceCopy = make([]match.Match, 0, len(matchSequence))
+	}
+	for _, selectedMatch := range slices.Backward(matchSequence) {
+
+		start, end := selectedMatch.I, selectedMatch.J
+		if start-k > 0 {
+			matchSequenceCopy = append(matchSequenceCopy, makeBruteForceMatch(k, start-1))
 		}
-		k = j + 1
-		matchSequenceCopy = append(matchSequenceCopy, match)
+		k = end + 1
+		matchSequenceCopy = append(matchSequenceCopy, selectedMatch)
 	}
 
 	if k < len(password) {
@@ -110,14 +116,16 @@ func MinimumEntropyMatchSequence(password string, matches []match.Match) MinEntr
 	}
 
 	crackTime := roundToXDigits(entropyToCrackTime(minEntropy), 3)
-	return MinEntropyMatch{Password: password,
+	return MinEntropyMatch{
+		Password:         password,
 		Entropy:          roundToXDigits(minEntropy, 3),
 		MatchSequence:    matchSequenceCopy,
 		CrackTime:        crackTime,
 		CrackTimeDisplay: displayTime(crackTime),
-		Score:            crackTimeToScore(crackTime)}
-
+		Score:            crackTimeToScore(crackTime),
+	}
 }
+
 func get(a []float64, i int) float64 {
 	if i < 0 || i >= len(a) {
 		return float64(0)

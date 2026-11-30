@@ -16,11 +16,9 @@ const (
 )
 
 var (
-	startUpperRx            = regexp.MustCompile(`^[A-Z][^A-Z]+$`)
-	endUpperRx              = regexp.MustCompile(`^[^A-Z]+[A-Z]$'`)
-	allUpperRx              = regexp.MustCompile(`^[A-Z]+$`)
-	keyPadStartingPositions = len(adjacency.GraphMap["keypad"].Graph)
-	keyPadAvgDegree         = adjacency.GraphMap["keypad"].CalculateAvgDegree()
+	startUpperRx = regexp.MustCompile(`^[A-Z][^A-Z]+$`)
+	endUpperRx   = regexp.MustCompile(`^[^A-Z]+[A-Z]$'`)
+	allUpperRx   = regexp.MustCompile(`^[A-Z]+$`)
 )
 
 // DictionaryEntropy calculates the entropy of a dictionary match
@@ -84,13 +82,15 @@ func extraUpperCaseEntropy(match match.Match) float64 {
 // SpatialEntropy calculates the entropy for spatial matches
 func SpatialEntropy(match match.Match, turns int, shiftCount int) float64 {
 	var s, d float64
-	if match.DictionaryName == "qwerty" || match.DictionaryName == "dvorak" {
+	if match.DictionaryName == adjacency.KeyboardQwerty || match.DictionaryName == adjacency.KeyboardDvorak {
 		//todo: verify qwerty and dvorak have the same length and degree
-		s = float64(len(adjacency.BuildQwerty().Graph))
-		d = adjacency.BuildQwerty().CalculateAvgDegree()
+		graph := adjacency.GetGraph(adjacency.KeyboardQwerty)
+		s = float64(len(graph.Graph))
+		d = graph.CalculateAvgDegree()
 	} else {
-		s = float64(keyPadStartingPositions)
-		d = keyPadAvgDegree
+		graph := adjacency.GetGraph(adjacency.KeyboardKeypad)
+		s = float64(len(graph.Graph))
+		d = graph.CalculateAvgDegree()
 	}
 
 	possibilities := float64(0)

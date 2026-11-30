@@ -2,7 +2,8 @@ package frequency
 
 import (
 	"encoding/json"
-	"log"
+	"fmt"
+	"io/fs"
 
 	"go.lucor.dev/zxcvbn/data"
 )
@@ -13,38 +14,54 @@ type List struct {
 	List []string
 }
 
-// Lists holds all the frequency list in a map
-var Lists = make(map[string]List)
-
-func init() {
-	maleFilePath := getAsset("data/MaleNames.json")
-	femaleFilePath := getAsset("data/FemaleNames.json")
-	surnameFilePath := getAsset("data/Surnames.json")
-	englishFilePath := getAsset("data/English.json")
-	passwordsFilePath := getAsset("data/Passwords.json")
-
-	Lists["MaleNames"] = getStringListFromAsset(maleFilePath, "MaleNames")
-	Lists["FemaleNames"] = getStringListFromAsset(femaleFilePath, "FemaleNames")
-	Lists["Surname"] = getStringListFromAsset(surnameFilePath, "Surname")
-	Lists["English"] = getStringListFromAsset(englishFilePath, "English")
-	Lists["Passwords"] = getStringListFromAsset(passwordsFilePath, "Passwords")
-
-}
-func getAsset(name string) []byte {
-	data, err := data.Asset(name)
-	if err != nil {
-		panic("Error getting asset " + name)
+// LoadLists reads the embedded frequency lists.
+func LoadLists() map[string]List {
+	items := []struct {
+		name string
+		path string
+	}{
+		{
+			name: "MaleNames",
+			path: "data/MaleNames.json",
+		},
+		{
+			name: "FemaleNames",
+			path: "data/FemaleNames.json",
+		},
+		{
+			name: "Surname",
+			path: "data/Surnames.json",
+		},
+		{
+			name: "English",
+			path: "data/English.json",
+		},
+		{
+			name: "Passwords",
+			path: "data/Passwords.json",
+		},
 	}
-
-	return data
+	lists := make(map[string]List, len(items))
+	for _, item := range items {
+		content, err := fs.ReadFile(data.Assets, item.path)
+		if err != nil {
+			panic(fmt.Errorf("read embedded frequency list %q: %w", item.path, err))
+		}
+		list, err := getStringList(content, item.name)
+		if err != nil {
+			panic(err)
+		}
+		lists[item.name] = list
+	}
+	return lists
 }
-func getStringListFromAsset(data []byte, name string) List {
 
+func getStringList(content []byte, name string) (List, error) {
 	var tempList List
-	err := json.Unmarshal(data, &tempList)
+	err := json.Unmarshal(content, &tempList)
 	if err != nil {
-		log.Fatal(err)
+		return List{}, fmt.Errorf("decode frequency list %q: %w", name, err)
 	}
 	tempList.Name = name
-	return tempList
+	return tempList, nil
 }

@@ -9,6 +9,10 @@ import (
 	"go.lucor.dev/zxcvbn/match"
 )
 
+func initializeTestMatchers() {
+	matchersOnce.Do(loadMatchers)
+}
+
 //DateSepMatch("1991-09-11jibjab11.9.1991")
 //[{date 16 25  . 9 11 1991} {date 0 10  - 9 11 1991}]
 
@@ -87,6 +91,7 @@ func TestSequenceMatch(t *testing.T) {
 }
 
 func TestSpatialMatchQwerty(t *testing.T) {
+	initializeTestMatchers()
 	matches := spatialMatch("qwerty")
 	assert.Len(t, matches, 1, "Lenght should be 1")
 	assert.NotZero(t, matches[0].Entropy, "Entropy should be set")
@@ -98,6 +103,7 @@ func TestSpatialMatchQwerty(t *testing.T) {
 }
 
 func TestSpatialMatchDvorak(t *testing.T) {
+	initializeTestMatchers()
 	matches := spatialMatch("aoeuidhtns")
 	assert.Len(t, matches, 1, "Lenght should be 1")
 	assert.NotZero(t, matches[0].Entropy, "Entropy should be set")
@@ -105,6 +111,7 @@ func TestSpatialMatchDvorak(t *testing.T) {
 }
 
 func TestDictionaryMatch(t *testing.T) {
+	initializeTestMatchers()
 	var matches []match.Match
 	for _, dicMatcher := range dictionaryMatchers {
 		matchesTemp := dicMatcher.MatchingFunc("first")

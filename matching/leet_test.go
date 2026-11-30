@@ -447,6 +447,7 @@ func TestCopyMapRemovingSameValueFromOtherKeysFunction(t *testing.T) {
 }
 
 func TestLeetSubTable(t *testing.T) {
+	initializeTestMatchers()
 	subs := relevantL33tSubtable("password")
 	assert.Len(t, subs, 0, "password should produce no leet subs")
 
@@ -464,6 +465,7 @@ func TestLeetSubTable(t *testing.T) {
 }
 
 func TestPermutationsOfLeetSubstitution(t *testing.T) {
+	initializeTestMatchers()
 	tests := []struct {
 		name          string
 		word          string
@@ -496,6 +498,7 @@ func TestPermutationsOfLeetSubstitution(t *testing.T) {
 }
 
 func TestPermutationsLenOfLeetSubstitutions(t *testing.T) {
+	initializeTestMatchers()
 	// scenarios with just one possible substitution must return only one human readable value
 	checkPermutationsLen(t, "p4ssw0rd", 1)
 	checkPermutationsLen(t, "p4$sw0rd", 1)
@@ -544,6 +547,7 @@ func checkPermutationsLen(t *testing.T, password string, permutationsLen int) {
 }
 
 func TestLeet(t *testing.T) {
+	initializeTestMatchers()
 	password := "1337"
 	matches := l33tMatch(password)
 	bytes, _ := json.Marshal(matches)

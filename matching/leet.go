@@ -3,12 +3,13 @@ package matching
 import (
 	"strings"
 
+	"go.lucor.dev/zxcvbn/adjacency"
 	"go.lucor.dev/zxcvbn/entropy"
 	"go.lucor.dev/zxcvbn/match"
 )
 
 // L33TMatcherName id
-const L33TMatcherName = "l33t"
+const L33TMatcherName = adjacency.LeetGraph
 
 // FilterL33tMatcher can be pass to zxcvbn-go.PasswordStrength to skip that matcher
 func FilterL33tMatcher(m match.Matcher) bool {
