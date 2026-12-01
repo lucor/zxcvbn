@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	numYears  = float64(119) // years match against 1900 - 2019
+	numYears  = float64(200) // years match against 1900 - 2099
 	numMonths = float64(12)
 	numDays   = float64(31)
 )

@@ -8,6 +8,8 @@ Passwords are processed as UTF-8 code points without normalization, so combining
 
 Dictionary and leetspeak matching share one sorted dictionary index. Both narrow the candidate range as they check each character, and dictionary matching stops when no words share the current prefix. Leetspeak matching adds substitution entropy and keeps the lowest-entropy match for each interval. Substitutions remain limited to the bundled table.
 
+Date matching recognizes numeric dates with a two-digit year or a four-digit year from 1900 through 2099. Separated dates use `/`, `-`, `\`, `_`, `.`, or one whitespace character, with the year at either end. Unseparated dates contain 4–8 ASCII digits and use a two- or four-digit year at either end. Day and month ranges, month lengths, and leap years are validated. When either day/month field exceeds 12, the matcher can infer reversed order; if both are 12 or less, it cannot resolve the intended order. Other year ranges, non-ASCII digits, and multi-character separators are not supported.
+
 ## Use
 
 Install the module:

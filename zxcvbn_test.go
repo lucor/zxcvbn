@@ -41,7 +41,7 @@ func TestEstimate(t *testing.T) {
 		},
 		{
 			password: "coRrecth0rseba++ery9.23.2007staple$",
-			entropy:  85.825,
+			entropy:  78.04,
 			score:    4,
 		},
 		{
@@ -61,13 +61,13 @@ func TestEstimate(t *testing.T) {
 		},
 		{
 			password: "13/3/1997",
-			entropy:  22.609,
-			score:    1,
+			entropy:  18.183,
+			score:    0,
 		},
 		{
 			password: "neverforget13/3/1997",
-			entropy:  38.486,
-			score:    3,
+			entropy:  33.377,
+			score:    2,
 		},
 		{
 			password: "1qaz2wsx3edc",

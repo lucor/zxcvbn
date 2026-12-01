@@ -3,7 +3,6 @@ package matching
 import (
 	"regexp"
 	"strconv"
-	"strings"
 	"unicode/utf8"
 
 	"go.lucor.dev/zxcvbn/internal/entropy"
@@ -11,191 +10,186 @@ import (
 )
 
 var (
-	dateRxYearSuffix    = regexp.MustCompile(`((\d{1,2})(\s|-|\/|\\|_|\.)(\d{1,2})(\s|-|\/|\\|_|\.)(19\d{2}|200\d|201\d|\d{2}))`)
-	dateRxYearPrefix    = regexp.MustCompile(`((19\d{2}|200\d|201\d|\d{2})(\s|-|/|\\|_|\.)(\d{1,2})(\s|-|/|\\|_|\.)(\d{1,2}))`)
+	dateRxYearSuffix    = regexp.MustCompile(`((\d{1,2})(\s|-|\/|\\|_|\.)(\d{1,2})(\s|-|\/|\\|_|\.)(19\d{2}|20\d{2}|\d{2}))`)
+	dateRxYearPrefix    = regexp.MustCompile(`((19\d{2}|20\d{2}|\d{2})(\s|-|/|\\|_|\.)(\d{1,2})(\s|-|/|\\|_|\.)(\d{1,2}))`)
 	dateWithOutSepMatch = regexp.MustCompile(`\d{4,8}`)
 )
 
+// checkDate resolves a reversed day and month when their values make the order clear, then validates the calendar date.
 func checkDate(day, month, year int64) (bool, int64, int64, int64) {
-	if (12 <= month && month <= 31) && day <= 12 {
+	if month > 12 && month <= 31 && day >= 1 && day <= 12 {
 		day, month = month, day
 	}
-
-	if day > 31 || month > 12 {
+	if day < 1 || day > 31 || month < 1 || month > 12 {
+		return false, 0, 0, 0
+	}
+	if !((1900 <= year && year <= 2099) || (0 <= year && year <= 99)) {
 		return false, 0, 0, 0
 	}
 
-	if !((1900 <= year && year <= 2019) || (0 <= year && year <= 99)) {
+	daysInMonth := int64(31)
+	switch month {
+	case 4, 6, 9, 11:
+		daysInMonth = 30
+	case 2:
+		daysInMonth = 28
+		if year%4 == 0 && (year%100 != 0 || year%400 == 0) {
+			daysInMonth = 29
+		}
+	}
+	if day > daysInMonth {
 		return false, 0, 0, 0
 	}
 
 	return true, day, month, year
 }
 
+// isASCIIDigitAt reports whether an in-range byte is an ASCII digit.
+func isASCIIDigitAt(value string, index int) bool {
+	return index >= 0 && index < len(value) && value[index] >= '0' && value[index] <= '9'
+}
+
+// dateSepMatcher converts valid separated dates into scoring matches.
 func dateSepMatcher(password string) []match.Match {
 	dateMatches := dateSepMatchHelper(password)
 
 	var matches []match.Match
 	for _, dateMatch := range dateMatches {
-		match := match.Match{
+		matches = append(matches, match.Match{
 			I:              dateMatch.I,
 			J:              dateMatch.J,
 			Entropy:        entropy.DateEntropy(dateMatch),
 			DictionaryName: "date_match",
 			Token:          dateMatch.Token,
-		}
+		})
+	}
+	return matches
+}
 
-		matches = append(matches, match)
+// dateSepMatchHelper extracts valid dates using the byte positions returned by the regexps.
+func dateSepMatchHelper(password string) []match.DateMatch {
+	var matches []match.DateMatch
+	for _, indexes := range dateRxYearSuffix.FindAllStringSubmatchIndex(password, -1) {
+		if isASCIIDigitAt(password, indexes[0]-1) || isASCIIDigitAt(password, indexes[1]) {
+			continue
+		}
+		day, _ := strconv.ParseInt(password[indexes[8]:indexes[9]], 10, 16)
+		month, _ := strconv.ParseInt(password[indexes[4]:indexes[5]], 10, 16)
+		year, _ := strconv.ParseInt(password[indexes[12]:indexes[13]], 10, 16)
+		dateMatch := match.DateMatch{
+			I:         utf8.RuneCountInString(password[:indexes[0]]),
+			J:         utf8.RuneCountInString(password[:indexes[1]]) - 1,
+			Token:     password[indexes[0]:indexes[1]],
+			Separator: password[indexes[10]:indexes[11]],
+		}
+		if valid, day, month, year := checkDate(day, month, year); valid {
+			dateMatch.Pattern = "date"
+			dateMatch.Day = day
+			dateMatch.Month = month
+			dateMatch.Year = year
+			matches = append(matches, dateMatch)
+		}
+	}
+
+	for _, indexes := range dateRxYearPrefix.FindAllStringSubmatchIndex(password, -1) {
+		if isASCIIDigitAt(password, indexes[0]-1) || isASCIIDigitAt(password, indexes[1]) {
+			continue
+		}
+		year, _ := strconv.ParseInt(password[indexes[4]:indexes[5]], 10, 16)
+		day, _ := strconv.ParseInt(password[indexes[8]:indexes[9]], 10, 16)
+		month, _ := strconv.ParseInt(password[indexes[12]:indexes[13]], 10, 16)
+		dateMatch := match.DateMatch{
+			I:         utf8.RuneCountInString(password[:indexes[0]]),
+			J:         utf8.RuneCountInString(password[:indexes[1]]) - 1,
+			Token:     password[indexes[0]:indexes[1]],
+			Separator: password[indexes[10]:indexes[11]],
+		}
+		if valid, day, month, year := checkDate(day, month, year); valid {
+			dateMatch.Pattern = "date"
+			dateMatch.Day = day
+			dateMatch.Month = month
+			dateMatch.Year = year
+			matches = append(matches, dateMatch)
+		}
 	}
 
 	return matches
 }
-func dateSepMatchHelper(password string) []match.DateMatch {
 
-	var matches []match.DateMatch
-
-	for _, v := range dateRxYearSuffix.FindAllString(password, len(password)) {
-		splitV := dateRxYearSuffix.FindAllStringSubmatch(v, len(v))
-		byteI := strings.Index(password, v)
-		byteJ := byteI + len(v)
-		i := utf8.RuneCountInString(password[:byteI])
-		j := utf8.RuneCountInString(password[:byteJ])
-		day, _ := strconv.ParseInt(splitV[0][4], 10, 16)
-		month, _ := strconv.ParseInt(splitV[0][2], 10, 16)
-		year, _ := strconv.ParseInt(splitV[0][6], 10, 16)
-		match := match.DateMatch{Day: day, Month: month, Year: year, Separator: splitV[0][5], I: i, J: j, Token: password[byteI:byteJ]}
-		matches = append(matches, match)
-	}
-
-	for _, v := range dateRxYearPrefix.FindAllString(password, len(password)) {
-		splitV := dateRxYearPrefix.FindAllStringSubmatch(v, len(v))
-		byteI := strings.Index(password, v)
-		byteJ := byteI + len(v)
-		i := utf8.RuneCountInString(password[:byteI])
-		j := utf8.RuneCountInString(password[:byteJ])
-		day, _ := strconv.ParseInt(splitV[0][4], 10, 16)
-		month, _ := strconv.ParseInt(splitV[0][6], 10, 16)
-		year, _ := strconv.ParseInt(splitV[0][2], 10, 16)
-		match := match.DateMatch{Day: day, Month: month, Year: year, Separator: splitV[0][5], I: i, J: j, Token: password[byteI:byteJ]}
-		matches = append(matches, match)
-	}
-
-	var out []match.DateMatch
-	for _, match := range matches {
-		if valid, day, month, year := checkDate(match.Day, match.Month, match.Year); valid {
-			match.Pattern = "date"
-			match.Day = day
-			match.Month = month
-			match.Year = year
-			out = append(out, match)
-		}
-	}
-	return out
-
-}
-
-type dateMatchCandidate struct {
-	DayMonth string
-	Year     string
-	I, J     int
-}
-
-type dateMatchCandidateTwo struct {
-	Day   string
-	Month string
-	Year  string
-	I, J  int
-}
-
+// dateWithoutSepMatch converts valid unseparated dates into scoring matches.
 func dateWithoutSepMatch(password string) []match.Match {
 	dateMatches := dateWithoutSepMatchHelper(password)
 
 	var matches []match.Match
 	for _, dateMatch := range dateMatches {
-		match := match.Match{
+		matches = append(matches, match.Match{
 			I:              dateMatch.I,
 			J:              dateMatch.J,
 			Entropy:        entropy.DateEntropy(dateMatch),
 			DictionaryName: "date_match",
 			Token:          dateMatch.Token,
-		}
-
-		matches = append(matches, match)
+		})
 	}
-
 	return matches
 }
 
-// TODO Has issues with 6 digit dates
-func dateWithoutSepMatchHelper(password string) (matches []match.DateMatch) {
-	for _, v := range dateWithOutSepMatch.FindAllString(password, len(password)) {
-		byteI := strings.Index(password, v)
-		byteJ := byteI + len(v)
-		i := utf8.RuneCountInString(password[:byteI])
-		j := utf8.RuneCountInString(password[:byteJ])
-		length := len(v)
-		lastIndex := length - 1
-		var candidatesRoundOne []dateMatchCandidate
-
-		if length <= 6 {
-			//2-digit year prefix
-			candidatesRoundOne = append(candidatesRoundOne, buildDateMatchCandidate(v[2:], v[0:2], i, j))
-
-			//2-digityear suffix
-			candidatesRoundOne = append(candidatesRoundOne, buildDateMatchCandidate(v[0:lastIndex-2], v[lastIndex-2:], i, j))
+// dateWithoutSepMatchHelper tries two- and four-digit years at both ends of each digit run.
+func dateWithoutSepMatchHelper(password string) []match.DateMatch {
+	var matches []match.DateMatch
+	for _, indexes := range dateWithOutSepMatch.FindAllStringIndex(password, -1) {
+		if isASCIIDigitAt(password, indexes[0]-1) || isASCIIDigitAt(password, indexes[1]) {
+			continue
 		}
-		if length >= 6 {
-			//4-digit year prefix
-			candidatesRoundOne = append(candidatesRoundOne, buildDateMatchCandidate(v[4:], v[0:4], i, j))
+		token := password[indexes[0]:indexes[1]]
+		start := utf8.RuneCountInString(password[:indexes[0]])
+		end := utf8.RuneCountInString(password[:indexes[1]]) - 1
 
-			//4-digit year sufix
-			candidatesRoundOne = append(candidatesRoundOne, buildDateMatchCandidate(v[0:lastIndex-3], v[lastIndex-3:], i, j))
-		}
-
-		var candidatesRoundTwo []dateMatchCandidateTwo
-		for _, c := range candidatesRoundOne {
-			if len(c.DayMonth) == 2 {
-				candidatesRoundTwo = append(candidatesRoundTwo, buildDateMatchCandidateTwo(c.DayMonth[0:0], c.DayMonth[1:1], c.Year, c.I, c.J))
-			} else if len(c.DayMonth) == 3 {
-				candidatesRoundTwo = append(candidatesRoundTwo, buildDateMatchCandidateTwo(c.DayMonth[0:2], c.DayMonth[2:2], c.Year, c.I, c.J))
-				candidatesRoundTwo = append(candidatesRoundTwo, buildDateMatchCandidateTwo(c.DayMonth[0:0], c.DayMonth[1:3], c.Year, c.I, c.J))
-			} else if len(c.DayMonth) == 4 {
-				candidatesRoundTwo = append(candidatesRoundTwo, buildDateMatchCandidateTwo(c.DayMonth[0:2], c.DayMonth[2:4], c.Year, c.I, c.J))
-			}
-		}
-
-		for _, candidate := range candidatesRoundTwo {
-			intDay, err := strconv.ParseInt(candidate.Day, 10, 16)
-			if err != nil {
+		for yearLength := 2; yearLength <= 4; yearLength += 2 {
+			dayMonthLength := len(token) - yearLength
+			if dayMonthLength < 2 || dayMonthLength > 4 {
 				continue
 			}
 
-			intMonth, err := strconv.ParseInt(candidate.Month, 10, 16)
+			for yearAtStart := 0; yearAtStart <= 1; yearAtStart++ {
+				dayMonth := token[:dayMonthLength]
+				yearText := token[dayMonthLength:]
+				if yearAtStart == 1 {
+					yearText = token[:yearLength]
+					dayMonth = token[yearLength:]
+				}
+				year, err := strconv.ParseInt(yearText, 10, 16)
+				if err != nil || (yearLength == 4 && (year < 1900 || year > 2099)) {
+					continue
+				}
 
-			if err != nil {
-				continue
+				for firstLength := 1; firstLength <= 2; firstLength++ {
+					secondLength := len(dayMonth) - firstLength
+					if secondLength < 1 || secondLength > 2 {
+						continue
+					}
+					first, err := strconv.ParseInt(dayMonth[:firstLength], 10, 16)
+					if err != nil {
+						continue
+					}
+					second, err := strconv.ParseInt(dayMonth[firstLength:], 10, 16)
+					if err != nil {
+						continue
+					}
+					if valid, day, month, year := checkDate(first, second, year); valid {
+						matches = append(matches, match.DateMatch{
+							Pattern: "date",
+							I:       start,
+							J:       end,
+							Token:   token,
+							Day:     day,
+							Month:   month,
+							Year:    year,
+						})
+					}
+				}
 			}
-
-			intYear, err := strconv.ParseInt(candidate.Year, 10, 16)
-			if err != nil {
-				continue
-			}
-
-			if ok, _, _, _ := checkDate(intDay, intMonth, intYear); ok {
-				matches = append(matches, match.DateMatch{Token: password, Pattern: "date", Day: intDay, Month: intMonth, Year: intYear, I: i, J: j})
-			}
-
 		}
 	}
 
 	return matches
-}
-
-func buildDateMatchCandidate(dayMonth, year string, i, j int) dateMatchCandidate {
-	return dateMatchCandidate{DayMonth: dayMonth, Year: year, I: i, J: j}
-}
-
-func buildDateMatchCandidateTwo(day, month string, year string, i, j int) dateMatchCandidateTwo {
-
-	return dateMatchCandidateTwo{Day: day, Month: month, Year: year, I: i, J: j}
 }

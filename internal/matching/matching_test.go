@@ -1,8 +1,8 @@
 package matching
 
 import (
-	"log"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -123,7 +123,7 @@ func TestUnicodeMatcherBoundaries(t *testing.T) {
 		matches := dateSepMatchHelper("é1/1/1990")
 		assert.Len(t, matches, 1)
 		assert.Equal(t, 1, matches[0].I)
-		assert.Equal(t, 9, matches[0].J)
+		assert.Equal(t, 8, matches[0].J)
 		assert.Equal(t, "1/1/1990", matches[0].Token)
 	})
 
@@ -132,7 +132,7 @@ func TestUnicodeMatcherBoundaries(t *testing.T) {
 		assert.NotEmpty(t, matches)
 		for _, match := range matches {
 			assert.Equal(t, 1, match.I)
-			assert.Equal(t, 9, match.J)
+			assert.Equal(t, 8, match.J)
 		}
 	})
 
@@ -317,15 +317,15 @@ func TestEntropyAndScoreRegression(t *testing.T) {
 			name:     "date separator",
 			password: "1/1/1990",
 			matcher:  dateSepMatcher,
-			entropy:  43.41,
-			score:    4,
+			entropy:  18.183,
+			score:    0,
 		},
 		{
 			name:     "date without separator",
 			password: "01011990",
 			matcher:  dateWithoutSepMatch,
-			entropy:  26.575,
-			score:    1,
+			entropy:  16.183,
+			score:    0,
 		},
 	}
 
@@ -338,14 +338,152 @@ func TestEntropyAndScoreRegression(t *testing.T) {
 	}
 }
 
+func TestDateMatchesWithSeparators(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		password string
+		count    int
+	}{
+		{name: "at password end", password: "prefix 1/1/1990", count: 1},
+		{name: "repeated dates", password: "1/1/1990 x 1/1/1990", count: 2},
+		{name: "year first", password: "1990-1-1", count: 1},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			matches := dateSepMatchHelper(test.password)
+			assert.Len(t, matches, test.count)
+			for _, dateMatch := range matches {
+				assert.Equal(t, test.password[dateMatch.I:dateMatch.J+1], dateMatch.Token)
+			}
+		})
+	}
+
+	dateMatches := dateSepMatchHelper("12/1/1990")
+	assert.Len(t, dateMatches, 1)
+	dateMatch := dateMatches[0]
+	assert.Equal(t, int64(1), dateMatch.Day)
+	assert.Equal(t, int64(12), dateMatch.Month)
+}
+
+func TestRepeatedDateMatchesUseTheirOwnPositions(t *testing.T) {
+	separated := dateSepMatchHelper("1/1/1990 x 1/1/1990")
+	assert.Len(t, separated, 2)
+	assert.Equal(t, 0, separated[0].I)
+	assert.Equal(t, 7, separated[0].J)
+	assert.Equal(t, 11, separated[1].I)
+	assert.Equal(t, 18, separated[1].J)
+
+	unseparated := dateWithoutSepMatchHelper("01011990x01011990")
+	assert.Len(t, unseparated, 2)
+	assert.Equal(t, 0, unseparated[0].I)
+	assert.Equal(t, 7, unseparated[0].J)
+	assert.Equal(t, 9, unseparated[1].I)
+	assert.Equal(t, 16, unseparated[1].J)
+}
+
+func TestDateMatchesAfterUnicodePrefix(t *testing.T) {
+	separated := dateSepMatchHelper("é1/1/1990")
+	assert.Len(t, separated, 1)
+	assert.Equal(t, 1, separated[0].I)
+	assert.Equal(t, 8, separated[0].J)
+	assert.Equal(t, "1/1/1990", separated[0].Token)
+
+	unseparated := dateWithoutSepMatchHelper("é01011990")
+	assert.Len(t, unseparated, 1)
+	assert.Equal(t, 1, unseparated[0].I)
+	assert.Equal(t, 8, unseparated[0].J)
+	assert.Equal(t, "01011990", unseparated[0].Token)
+}
+
+func TestInvalidDatesAreRejected(t *testing.T) {
+	for _, password := range []string{
+		"0/1/1990",
+		"1/0/1990",
+		"31/4/1990",
+		"29/2/1900",
+		"32/1/1990",
+		"1/1/1899",
+		"00011990",
+		"31041990",
+		"29021900",
+	} {
+		t.Run(password, func(t *testing.T) {
+			assert.Empty(t, dateSepMatchHelper(password))
+		})
+	}
+	for _, password := range []string{"00011990", "31041990", "29021900", "13311990", "01010001", "01011899"} {
+		t.Run(password, func(t *testing.T) {
+			assert.Empty(t, dateWithoutSepMatchHelper(password))
+		})
+	}
+	assert.Empty(t, dateWithoutSepMatchHelper("123456789"))
+
+	assert.Len(t, dateSepMatchHelper("29/2/2000"), 1)
+	var foundLeapYear bool
+	for _, dateMatch := range dateWithoutSepMatchHelper("29022000") {
+		if dateMatch.Year == 2000 {
+			foundLeapYear = true
+		}
+	}
+	assert.True(t, foundLeapYear)
+}
+
+func TestSeparatedDatesRequireDigitBoundaries(t *testing.T) {
+	for _, password := range []string{"1899/1/1", "123/1/1990"} {
+		t.Run(password, func(t *testing.T) {
+			assert.Empty(t, dateSepMatchHelper(password))
+		})
+	}
+}
+
+func TestFourDigitDateYearBounds(t *testing.T) {
+	for _, test := range []struct {
+		year  int64
+		valid bool
+	}{
+		{year: 1899},
+		{year: 1900, valid: true},
+		{year: 2020, valid: true},
+		{year: 2099, valid: true},
+		{year: 2100},
+	} {
+		t.Run(strconv.FormatInt(test.year, 10), func(t *testing.T) {
+			separatedPrefix := dateSepMatchHelper(strconv.FormatInt(test.year, 10) + "/1/1")
+			separatedSuffix := dateSepMatchHelper("1/1/" + strconv.FormatInt(test.year, 10))
+			unseparatedPrefix := dateWithoutSepMatchHelper(strconv.FormatInt(test.year, 10) + "0101")
+			unseparatedSuffix := dateWithoutSepMatchHelper("0101" + strconv.FormatInt(test.year, 10))
+
+			assert.Equal(t, test.valid, containsDateYear(separatedPrefix, test.year))
+			assert.Equal(t, test.valid, containsDateYear(separatedSuffix, test.year))
+			assert.Equal(t, test.valid, containsDateYear(unseparatedPrefix, test.year))
+			assert.Equal(t, test.valid, containsDateYear(unseparatedSuffix, test.year))
+		})
+	}
+}
+
+func containsDateYear(matches []match.DateMatch, year int64) bool {
+	for _, dateMatch := range matches {
+		if dateMatch.Year == year {
+			return true
+		}
+	}
+	return false
+}
+
+func TestDateWithoutSeparatorsMatchRepeatedAndSixDigitDates(t *testing.T) {
+	matches := dateWithoutSepMatchHelper("010190x010190")
+	assert.Len(t, matches, 2)
+	assert.Equal(t, 0, matches[0].I)
+	assert.Equal(t, 5, matches[0].J)
+	assert.Equal(t, "010190", matches[0].Token)
+	assert.Equal(t, 7, matches[1].I)
+	assert.Equal(t, 12, matches[1].J)
+	assert.Equal(t, "010190", matches[1].Token)
+}
+
 func TestDateWithoutSepMatch(t *testing.T) {
 	matches := dateWithoutSepMatch("11091991")
 	assert.Len(t, matches, 1, "Lenght should be 1")
 
 	matches = dateWithoutSepMatch("20010911")
 	assert.Len(t, matches, 1, "Lenght should be 1")
-	log.Println(matches)
-
-	//matches := dateWithoutSepMatch("110991")
-	//assert.Len(t, matches, 21, "Lenght should be blarg")
 }
