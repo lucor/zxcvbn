@@ -18,23 +18,24 @@ func spatialMatch(password string) (matches []match.Match) {
 }
 
 func spatialMatchHelper(password string, graph adjacency.Graph) (matches []match.Match) {
+	passwordRunes := []rune(password)
 
-	for i := 0; i < len(password)-1; {
+	for i := 0; i < len(passwordRunes)-1; {
 		j := i + 1
 		lastDirection := -99 //an int that it should never be!
 		turns := 0
 		shiftedCount := 0
 
 		for {
-			prevChar := password[j-1]
+			prevChar := passwordRunes[j-1]
 			found := false
 			foundDirection := -1
 			curDirection := -1
 			//My graphs seem to be wrong. . . and where the hell is qwerty
 			adjacents := graph.Graph[string(prevChar)]
 			//Consider growing pattern by one character if j hasn't gone over the edge
-			if j < len(password) {
-				curChar := password[j]
+			if j < len(passwordRunes) {
+				curChar := passwordRunes[j]
 				for _, adj := range adjacents {
 					curDirection++
 
@@ -66,7 +67,7 @@ func spatialMatchHelper(password string, graph adjacency.Graph) (matches []match
 				//otherwise push the pattern discovered so far, if any...
 				//don't consider length 1 or 2 chains.
 				if j-i > 2 {
-					matchSpc := match.Match{Pattern: "spatial", I: i, J: j - 1, Token: password[i:j], DictionaryName: graph.Name}
+					matchSpc := match.Match{Pattern: "spatial", I: i, J: j - 1, Token: string(passwordRunes[i:j]), DictionaryName: graph.Name}
 					matchSpc.Entropy = entropy.SpatialEntropy(matchSpc, turns, shiftedCount)
 					matches = append(matches, matchSpc)
 				}

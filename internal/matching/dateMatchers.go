@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"go.lucor.dev/zxcvbn/internal/entropy"
 	"go.lucor.dev/zxcvbn/internal/match"
@@ -55,23 +56,27 @@ func dateSepMatchHelper(password string) []match.DateMatch {
 
 	for _, v := range dateRxYearSuffix.FindAllString(password, len(password)) {
 		splitV := dateRxYearSuffix.FindAllStringSubmatch(v, len(v))
-		i := strings.Index(password, v)
-		j := i + len(v)
+		byteI := strings.Index(password, v)
+		byteJ := byteI + len(v)
+		i := utf8.RuneCountInString(password[:byteI])
+		j := utf8.RuneCountInString(password[:byteJ])
 		day, _ := strconv.ParseInt(splitV[0][4], 10, 16)
 		month, _ := strconv.ParseInt(splitV[0][2], 10, 16)
 		year, _ := strconv.ParseInt(splitV[0][6], 10, 16)
-		match := match.DateMatch{Day: day, Month: month, Year: year, Separator: splitV[0][5], I: i, J: j, Token: password[i:j]}
+		match := match.DateMatch{Day: day, Month: month, Year: year, Separator: splitV[0][5], I: i, J: j, Token: password[byteI:byteJ]}
 		matches = append(matches, match)
 	}
 
 	for _, v := range dateRxYearPrefix.FindAllString(password, len(password)) {
 		splitV := dateRxYearPrefix.FindAllStringSubmatch(v, len(v))
-		i := strings.Index(password, v)
-		j := i + len(v)
+		byteI := strings.Index(password, v)
+		byteJ := byteI + len(v)
+		i := utf8.RuneCountInString(password[:byteI])
+		j := utf8.RuneCountInString(password[:byteJ])
 		day, _ := strconv.ParseInt(splitV[0][4], 10, 16)
 		month, _ := strconv.ParseInt(splitV[0][6], 10, 16)
 		year, _ := strconv.ParseInt(splitV[0][2], 10, 16)
-		match := match.DateMatch{Day: day, Month: month, Year: year, Separator: splitV[0][5], I: i, J: j, Token: password[i:j]}
+		match := match.DateMatch{Day: day, Month: month, Year: year, Separator: splitV[0][5], I: i, J: j, Token: password[byteI:byteJ]}
 		matches = append(matches, match)
 	}
 
@@ -124,8 +129,10 @@ func dateWithoutSepMatch(password string) []match.Match {
 // TODO Has issues with 6 digit dates
 func dateWithoutSepMatchHelper(password string) (matches []match.DateMatch) {
 	for _, v := range dateWithOutSepMatch.FindAllString(password, len(password)) {
-		i := strings.Index(password, v)
-		j := i + len(v)
+		byteI := strings.Index(password, v)
+		byteJ := byteI + len(v)
+		i := utf8.RuneCountInString(password[:byteI])
+		j := utf8.RuneCountInString(password[:byteJ])
 		length := len(v)
 		lastIndex := length - 1
 		var candidatesRoundOne []dateMatchCandidate

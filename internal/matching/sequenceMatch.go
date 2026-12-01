@@ -9,16 +9,17 @@ import (
 
 func sequenceMatch(password string) []match.Match {
 	var matches []match.Match
-	for i := 0; i < len(password); {
+	passwordRunes := []rune(password)
+	for i := 0; i < len(passwordRunes); {
 		j := i + 1
 		var seq string
 		var seqName string
 		seqDirection := 0
 		for seqCandidateName, seqCandidate := range sequences {
-			iN := strings.Index(seqCandidate, string(password[i]))
+			iN := strings.IndexRune(seqCandidate, passwordRunes[i])
 			var jN int
-			if j < len(password) {
-				jN = strings.Index(seqCandidate, string(password[j]))
+			if j < len(passwordRunes) {
+				jN = strings.IndexRune(seqCandidate, passwordRunes[j])
 			} else {
 				jN = -1
 			}
@@ -38,18 +39,18 @@ func sequenceMatch(password string) []match.Match {
 		if seq != "" {
 			for {
 				var prevN, curN int
-				if j < len(password) {
-					prevChar, curChar := password[j-1], password[j]
-					prevN, curN = strings.Index(seq, string(prevChar)), strings.Index(seq, string(curChar))
+				if j < len(passwordRunes) {
+					prevChar, curChar := passwordRunes[j-1], passwordRunes[j]
+					prevN, curN = strings.IndexRune(seq, prevChar), strings.IndexRune(seq, curChar)
 				}
 
-				if j == len(password) || curN-prevN != seqDirection {
+				if j == len(passwordRunes) || curN < 0 || curN-prevN != seqDirection {
 					if j-i > 2 {
 						matchSequence := match.Match{
 							Pattern:        "sequence",
 							I:              i,
 							J:              j - 1,
-							Token:          password[i:j],
+							Token:          string(passwordRunes[i:j]),
 							DictionaryName: seqName,
 						}
 

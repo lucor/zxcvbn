@@ -9,9 +9,8 @@ import (
 
 func dictionaryMatch(password string) []match.Match {
 	var results []match.Match
-	pwLower := strings.ToLower(password)
-
-	pwLowerRunes := []rune(pwLower)
+	passwordRunes := []rune(password)
+	pwLowerRunes := []rune(strings.ToLower(password))
 	length := len(pwLowerRunes)
 
 	for i := 0; i < length; i++ {
@@ -22,7 +21,7 @@ func dictionaryMatch(password string) []match.Match {
 					DictionaryName: "dictionary",
 					I:              i,
 					J:              j,
-					Token:          string([]rune(password)[i : j+1]),
+					Token:          string(passwordRunes[i : j+1]),
 				}
 				matchDic.Entropy = entropy.DictionaryEntropy(matchDic, float64(val))
 

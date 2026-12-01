@@ -64,6 +64,90 @@ func TestRepeatMatch(t *testing.T) {
 	}
 }
 
+func TestUnicodeMatcherBoundaries(t *testing.T) {
+	initializeTestMatchers()
+
+	t.Run("dictionary token preserves original text and code point bounds", func(t *testing.T) {
+		matches := dictionaryMatch("ÉPassword")
+		found := false
+		for _, match := range matches {
+			if match.Token == "Password" {
+				assert.Equal(t, 1, match.I)
+				assert.Equal(t, 8, match.J)
+				found = true
+				break
+			}
+		}
+		assert.True(t, found, "dictionary match for Password not found")
+
+		matches = dictionaryMatch("e\u0301Password")
+		found = false
+		for _, match := range matches {
+			if match.Token == "Password" {
+				assert.Equal(t, 2, match.I)
+				assert.Equal(t, 9, match.J)
+				found = true
+				break
+			}
+		}
+		assert.True(t, found, "dictionary match after combining accent not found")
+	})
+
+	t.Run("repeated accented characters", func(t *testing.T) {
+		matches := repeatMatch("éööööx")
+		assert.Len(t, matches, 1)
+		assert.Equal(t, 1, matches[0].I)
+		assert.Equal(t, 4, matches[0].J)
+		assert.Equal(t, "öööö", matches[0].Token)
+		assert.Equal(t, 6.700439718141092, matches[0].Entropy)
+	})
+
+	t.Run("sequence after Unicode prefix", func(t *testing.T) {
+		matches := sequenceMatch("éabcd")
+		assert.Len(t, matches, 1)
+		assert.Equal(t, 1, matches[0].I)
+		assert.Equal(t, 4, matches[0].J)
+		assert.Equal(t, "abcd", matches[0].Token)
+	})
+
+	t.Run("keyboard pattern after Unicode prefix", func(t *testing.T) {
+		matches := spatialMatch("éqwerty")
+		assert.Len(t, matches, 1)
+		assert.Equal(t, 1, matches[0].I)
+		assert.Equal(t, 6, matches[0].J)
+		assert.Equal(t, "qwerty", matches[0].Token)
+	})
+
+	t.Run("date boundaries after Unicode prefix", func(t *testing.T) {
+		matches := dateSepMatchHelper("é1/1/1990")
+		assert.Len(t, matches, 1)
+		assert.Equal(t, 1, matches[0].I)
+		assert.Equal(t, 9, matches[0].J)
+		assert.Equal(t, "1/1/1990", matches[0].Token)
+	})
+
+	t.Run("date without separator after Unicode prefix", func(t *testing.T) {
+		matches := dateWithoutSepMatchHelper("é01011990")
+		assert.NotEmpty(t, matches)
+		for _, match := range matches {
+			assert.Equal(t, 1, match.I)
+			assert.Equal(t, 9, match.J)
+		}
+	})
+
+	t.Run("leetspeak after Unicode prefix", func(t *testing.T) {
+		matches := l33tMatch("é p@ssw0rd")
+		found := false
+		for _, match := range matches {
+			if match.Token == "password" && match.I == 2 && match.J == 9 {
+				found = true
+				break
+			}
+		}
+		assert.True(t, found, "leetspeak match should use code point bounds")
+	})
+}
+
 func TestSequenceMatch(t *testing.T) {
 	//abcdjibjacLMNOPjibjac1234  => abcd LMNOP 1234
 
@@ -89,6 +173,18 @@ func TestSequenceMatch(t *testing.T) {
 		} else {
 			assert.True(t, false, "Unknow dictionary")
 		}
+	}
+}
+
+func TestSequenceStopsAtNonAlphabetRune(t *testing.T) {
+	for _, password := range []string{"cba!", "cbaé", "cba漢"} {
+		t.Run(password, func(t *testing.T) {
+			matches := sequenceMatch(password)
+			assert.Len(t, matches, 1)
+			assert.Equal(t, 0, matches[0].I)
+			assert.Equal(t, 2, matches[0].J)
+			assert.Equal(t, "cba", matches[0].Token)
+		})
 	}
 }
 

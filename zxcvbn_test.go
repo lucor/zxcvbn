@@ -216,3 +216,70 @@ func TestEstimate(t *testing.T) {
 		})
 	}
 }
+
+func TestEstimateUnicode(t *testing.T) {
+	tests := []struct {
+		name     string
+		password string
+		entropy  float64
+		score    int
+	}{
+		{
+			name:     "repeated accented character",
+			password: "öööö",
+			entropy:  6.7,
+			score:    0,
+		},
+		{
+			name:     "repeated accented character after prefix",
+			password: "éöööö",
+			entropy:  11.401,
+			score:    0,
+		},
+		{
+			name:     "dictionary match after Unicode case conversion",
+			password: "ÉPassword",
+			entropy:  6.7,
+			score:    0,
+		},
+		{
+			name:     "non-Latin script",
+			password: "漢字",
+			entropy:  10.089,
+			score:    0,
+		},
+		{
+			name:     "emoji",
+			password: "🙂",
+			entropy:  5.044,
+			score:    0,
+		},
+		{
+			name:     "repeated emoji",
+			password: "🙂🙂🙂",
+			entropy:  6.629,
+			score:    0,
+		},
+		{
+			name:     "mixed ASCII and Unicode",
+			password: "é🧡~漢",
+			entropy:  23.531,
+			score:    1,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			matches, err := matching.Omnimatch(test.password)
+			assert.NoError(t, err)
+
+			entropy, score := scoring.Estimate(test.password, matches)
+			assert.Equal(t, test.entropy, entropy)
+			assert.Equal(t, test.score, score)
+
+			gotScore, err := Estimate(test.password)
+			assert.NoError(t, err)
+			assert.Equal(t, test.score, gotScore)
+		})
+	}
+}

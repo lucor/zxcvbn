@@ -2,6 +2,7 @@ package scoring
 
 import (
 	"math"
+	"unicode/utf8"
 
 	"go.lucor.dev/zxcvbn/internal/entropy"
 	"go.lucor.dev/zxcvbn/internal/match"
@@ -17,9 +18,10 @@ const (
 // Estimate returns the rounded entropy and score for a password.
 func Estimate(password string, matches []match.Match) (float64, int) {
 	bruteforceCardinality := float64(entropy.CalcBruteForceCardinality(password))
-	upToK := make([]float64, len(password))
+	passwordLength := utf8.RuneCountInString(password)
+	upToK := make([]float64, passwordLength)
 
-	for k := 0; k < len(password); k++ {
+	for k := 0; k < passwordLength; k++ {
 		upToK[k] = get(upToK, k-1) + math.Log2(bruteforceCardinality)
 
 		for _, candidate := range matches {
@@ -36,8 +38,8 @@ func Estimate(password string, matches []match.Match) (float64, int) {
 	}
 
 	var minEntropy float64
-	if len(password) > 0 {
-		minEntropy = upToK[len(password)-1]
+	if passwordLength > 0 {
+		minEntropy = upToK[passwordLength-1]
 	}
 	crackTime := roundToXDigits(entropyToCrackTime(minEntropy), 3)
 	return roundToXDigits(minEntropy, 3), crackTimeToScore(crackTime)

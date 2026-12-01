@@ -4,6 +4,8 @@ A simple, low resource password strength estimator maintained for [Paw](https://
 
 This fork is based on [nbutton23/zxcvbn-go](https://github.com/nbutton23/zxcvbn-go), a Go port of Dropbox's [zxcvbn](https://github.com/dropbox/zxcvbn). It keeps the original dictionaries and matchers while focusing the API on the score Paw needs.
 
+Passwords are processed as UTF-8 code points without normalization, so combining sequences count as multiple code points. This changes indexing and length handling, not the original entropy model or character-set cardinalities. Dictionary and keyboard matching use the bundled data and layouts; date and leetspeak matching retain their existing ASCII patterns.
+
 ## Use
 
 Install the module:

@@ -9,50 +9,45 @@ import (
 
 func repeatMatch(password string) []match.Match {
 	var matches []match.Match
+	passwordRunes := []rune(password)
+	if len(passwordRunes) < 3 {
+		return matches
+	}
 
-	//Loop through password. if current == prev currentStreak++ else if currentStreak > 2 {buildMatch; currentStreak = 1} prev = current
-	var current, prev string
 	currentStreak := 1
-	var i int
-	var char rune
-	for i, char = range password {
-		current = string(char)
-		if i == 0 {
-			prev = current
+	for i := 1; i < len(passwordRunes); i++ {
+		if strings.EqualFold(string(passwordRunes[i]), string(passwordRunes[i-1])) {
+			currentStreak++
 			continue
 		}
 
-		if strings.EqualFold(current, prev) {
-			currentStreak++
-
-		} else if currentStreak > 2 {
+		if currentStreak > 2 {
 			iPos := i - currentStreak
 			jPos := i - 1
 			matchRepeat := match.Match{
 				Pattern:        "repeat",
 				I:              iPos,
 				J:              jPos,
-				Token:          password[iPos : jPos+1],
-				DictionaryName: prev}
+				Token:          string(passwordRunes[iPos : jPos+1]),
+				DictionaryName: string(passwordRunes[i-1]),
+			}
 			matchRepeat.Entropy = entropy.RepeatEntropy(matchRepeat)
 			matches = append(matches, matchRepeat)
-			currentStreak = 1
-		} else {
-			currentStreak = 1
 		}
 
-		prev = current
+		currentStreak = 1
 	}
 
 	if currentStreak > 2 {
-		iPos := i - currentStreak + 1
-		jPos := i
+		iPos := len(passwordRunes) - currentStreak
+		jPos := len(passwordRunes) - 1
 		matchRepeat := match.Match{
 			Pattern:        "repeat",
 			I:              iPos,
 			J:              jPos,
-			Token:          password[iPos : jPos+1],
-			DictionaryName: prev}
+			Token:          string(passwordRunes[iPos : jPos+1]),
+			DictionaryName: string(passwordRunes[jPos]),
+		}
 		matchRepeat.Entropy = entropy.RepeatEntropy(matchRepeat)
 		matches = append(matches, matchRepeat)
 	}
