@@ -3,16 +3,9 @@ package matching
 import (
 	"strings"
 
-	"go.lucor.dev/zxcvbn/entropy"
-	"go.lucor.dev/zxcvbn/match"
+	"go.lucor.dev/zxcvbn/internal/entropy"
+	"go.lucor.dev/zxcvbn/internal/match"
 )
-
-const sequenceMatcherName = "SEQ"
-
-// FilterSequenceMatcher can be pass to zxcvbn-go.PasswordStrength to skip that matcher
-func FilterSequenceMatcher(m match.Matcher) bool {
-	return m.ID == sequenceMatcherName
-}
 
 func sequenceMatch(password string) []match.Match {
 	var matches []match.Match

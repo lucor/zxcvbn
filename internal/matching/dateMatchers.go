@@ -5,13 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"go.lucor.dev/zxcvbn/entropy"
-	"go.lucor.dev/zxcvbn/match"
-)
-
-const (
-	dateSepMatcherName        = "DATESEP"
-	dateWithOutSepMatcherName = "DATEWITHOUT"
+	"go.lucor.dev/zxcvbn/internal/entropy"
+	"go.lucor.dev/zxcvbn/internal/match"
 )
 
 var (
@@ -19,16 +14,6 @@ var (
 	dateRxYearPrefix    = regexp.MustCompile(`((19\d{2}|200\d|201\d|\d{2})(\s|-|/|\\|_|\.)(\d{1,2})(\s|-|/|\\|_|\.)(\d{1,2}))`)
 	dateWithOutSepMatch = regexp.MustCompile(`\d{4,8}`)
 )
-
-// FilterDateSepMatcher can be pass to zxcvbn-go.PasswordStrength to skip that matcher
-func FilterDateSepMatcher(m match.Matcher) bool {
-	return m.ID == dateSepMatcherName
-}
-
-// FilterDateWithoutSepMatcher can be pass to zxcvbn-go.PasswordStrength to skip that matcher
-func FilterDateWithoutSepMatcher(m match.Matcher) bool {
-	return m.ID == dateWithOutSepMatcherName
-}
 
 func checkDate(day, month, year int64) (bool, int64, int64, int64) {
 	if (12 <= month && month <= 31) && day <= 12 {

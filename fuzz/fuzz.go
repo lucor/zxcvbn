@@ -8,6 +8,6 @@ import (
 func Fuzz(data []byte) int {
 	password := string(data)
 
-	_ = zxcvbn.PasswordStrength(password, nil)
+	_, _ = zxcvbn.Estimate(password)
 	return 1
 }

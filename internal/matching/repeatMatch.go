@@ -3,16 +3,9 @@ package matching
 import (
 	"strings"
 
-	"go.lucor.dev/zxcvbn/entropy"
-	"go.lucor.dev/zxcvbn/match"
+	"go.lucor.dev/zxcvbn/internal/entropy"
+	"go.lucor.dev/zxcvbn/internal/match"
 )
-
-const repeatMatcherName = "REPEAT"
-
-// FilterRepeatMatcher can be pass to zxcvbn-go.PasswordStrength to skip that matcher
-func FilterRepeatMatcher(m match.Matcher) bool {
-	return m.ID == repeatMatcherName
-}
 
 func repeatMatch(password string) []match.Match {
 	var matches []match.Match

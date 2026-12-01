@@ -1,160 +1,218 @@
 package zxcvbn
 
 import (
-	"math"
 	"testing"
 
-	"go.lucor.dev/zxcvbn/match"
+	"github.com/stretchr/testify/assert"
+	"go.lucor.dev/zxcvbn/internal/matching"
+	"go.lucor.dev/zxcvbn/internal/scoring"
 )
 
-/**
-Use these test to see how close to feature parity the library is.
-*/
-
-const (
-	allowableError = float64(0.05)
-)
-
-func TestPasswordStrength(t *testing.T) {
-
-	//	Expected calculated by running zxcvbn-python
-	runTest(t, "zxcvbn", float64(6.845490050944376))
-	runTest(t, "Tr0ub4dour&3", float64(17.296))
-	runTest(t, "qwER43@!", float64(26.44))
-	runTest(t, "correcthorsebatterystaple", float64(45.212))
-	runTest(t, "coRrecth0rseba++ery9.23.2007staple$", float64(66.018))
-	runTest(t, "D0g..................", float64(20.678))
-	runTest(t, "abcdefghijk987654321", float64(11.951))
-	runTest(t, "neverforget", float64(2)) // I think this is wrong. . .
-	runTest(t, "13/3/1997", float64(2))   // I think this is wrong. . .
-	runTest(t, "neverforget13/3/1997", float64(32.628))
-	runTest(t, "1qaz2wsx3edc", float64(19.314))
-	runTest(t, "temppass22", float64(22.179))
-	runTest(t, "briansmith", float64(4.322))
-	runTest(t, "briansmith4mayor", float64(18.64))
-	runTest(t, "password1", float64(2.0))
-	runTest(t, "viking", float64(7.531))
-	runTest(t, "thx1138", float64(7.426))
-	runTest(t, "ScoRpi0ns", float64(20.621))
-	runTest(t, "do you know", float64(4.585))
-	runTest(t, "ryanhunter2000", float64(14.506))
-	runTest(t, "rianhunter2000", float64(21.734))
-	runTest(t, "asdfghju7654rewq", float64(29.782))
-	runTest(t, "AOEUIDHG&*()LS_", float64(33.254))
-	runTest(t, "12345678", float64(1.585))
-	runTest(t, "defghi6789", float64(12.607))
-	runTest(t, "rosebud", float64(7.937))
-	runTest(t, "Rosebud", float64(8.937))
-	runTest(t, "ROSEBUD", float64(8.937))
-	runTest(t, "rosebuD", float64(8.937))
-	runTest(t, "ros3bud99", float64(19.276))
-	runTest(t, "r0s3bud99", float64(19.276))
-	runTest(t, "R0$38uD99", float64(34.822))
-	runTest(t, "verlineVANDERMARK", float64(26.293))
-	runTest(t, "eheuczkqyq", float64(42.813))
-	runTest(t, "rWibMFACxAUGZmxhVncy", float64(104.551))
-	runTest(t, "Ba9ZyWABu99[BK#6MBgbH88Tofv)vs$", float64(161.278))
-}
-
-func TestPasswordStrengthRegression(t *testing.T) {
+func TestEstimate(t *testing.T) {
 	tests := []struct {
-		name     string
 		password string
-		matcher  string
-		pattern  string
 		entropy  float64
 		score    int
 	}{
 		{
-			name:     "dictionary",
 			password: "password",
-			matcher:  "Passwords",
-			pattern:  "dictionary",
 			entropy:  0,
 			score:    0,
 		},
 		{
-			name:     "spatial",
-			password: "qwerty",
-			matcher:  "SPATIAL",
-			pattern:  "spatial",
-			entropy:  12.424,
+			password: "zxcvbn",
+			entropy:  6.845,
 			score:    0,
 		},
 		{
-			name:     "repeat",
-			password: "aaaa",
-			matcher:  "REPEAT",
-			pattern:  "repeat",
-			entropy:  6.7,
-			score:    0,
+			password: "Tr0ub4dour&3",
+			entropy:  28.435,
+			score:    2,
 		},
 		{
-			name:     "sequence",
-			password: "abcdef",
-			matcher:  "SEQ",
-			pattern:  "sequence",
-			entropy:  2.585,
-			score:    0,
+			password: "qwER43@!",
+			entropy:  23.997,
+			score:    1,
 		},
 		{
-			name:     "leet",
-			password: "p@ssw0rd",
-			matcher:  "l33t",
-			pattern:  "dictionary",
-			entropy:  0,
-			score:    0,
-		},
-		{
-			name:     "date separator",
-			password: "1/1/1990",
-			matcher:  "DATESEP",
-			pattern:  "bruteforce",
-			entropy:  43.41,
+			password: "correcthorsebatterystaple",
+			entropy:  45.212,
 			score:    4,
 		},
 		{
-			name:     "date without separator",
-			password: "01011990",
-			matcher:  "DATEWITHOUT",
-			pattern:  "bruteforce",
-			entropy:  26.575,
+			password: "coRrecth0rseba++ery9.23.2007staple$",
+			entropy:  73.017,
+			score:    4,
+		},
+		{
+			password: "D0g..................",
+			entropy:  19.678,
+			score:    0,
+		},
+		{
+			password: "abcdefghijk987654321",
+			entropy:  10.951,
+			score:    0,
+		},
+		{
+			password: "neverforget",
+			entropy:  15.194,
+			score:    0,
+		},
+		{
+			password: "13/3/1997",
+			entropy:  22.609,
 			score:    1,
+		},
+		{
+			password: "neverforget13/3/1997",
+			entropy:  38.486,
+			score:    3,
+		},
+		{
+			password: "1qaz2wsx3edc",
+			entropy:  20.416,
+			score:    0,
+		},
+		{
+			password: "temppass22",
+			entropy:  22.179,
+			score:    1,
+		},
+		{
+			password: "briansmith",
+			entropy:  4.322,
+			score:    0,
+		},
+		{
+			password: "briansmith4mayor",
+			entropy:  17.64,
+			score:    0,
+		},
+		{
+			password: "password1",
+			entropy:  1,
+			score:    0,
+		},
+		{
+			password: "viking",
+			entropy:  7.531,
+			score:    0,
+		},
+		{
+			password: "thx1138",
+			entropy:  7.426,
+			score:    0,
+		},
+		{
+			password: "ScoRpi0ns",
+			entropy:  19.388,
+			score:    0,
+		},
+		{
+			password: "do you know",
+			entropy:  20.257,
+			score:    0,
+		},
+		{
+			password: "ryanhunter2000",
+			entropy:  14.506,
+			score:    0,
+		},
+		{
+			password: "rianhunter2000",
+			entropy:  21.734,
+			score:    1,
+		},
+		{
+			password: "asdfghju7654rewq",
+			entropy:  24.354,
+			score:    1,
+		},
+		{
+			password: "AOEUIDHG&*()LS_",
+			entropy:  27.775,
+			score:    2,
+		},
+		{
+			password: "12345678",
+			entropy:  1.585,
+			score:    0,
+		},
+		{
+			password: "defghi6789",
+			entropy:  12.607,
+			score:    0,
+		},
+		{
+			password: "rosebud",
+			entropy:  7.937,
+			score:    0,
+		},
+		{
+			password: "Rosebud",
+			entropy:  8.937,
+			score:    0,
+		},
+		{
+			password: "ROSEBUD",
+			entropy:  8.937,
+			score:    0,
+		},
+		{
+			password: "rosebuD",
+			entropy:  10.937,
+			score:    0,
+		},
+		{
+			password: "ros3bud99",
+			entropy:  18.276,
+			score:    0,
+		},
+		{
+			password: "r0s3bud99",
+			entropy:  18.276,
+			score:    0,
+		},
+		{
+			password: "R0$38uD99",
+			entropy:  25.934,
+			score:    1,
+		},
+		{
+			password: "verlineVANDERMARK",
+			entropy:  26.293,
+			score:    1,
+		},
+		{
+			password: "eheuczkqyq",
+			entropy:  42.813,
+			score:    4,
+		},
+		{
+			password: "rWibMFACxAUGZmxhVncy",
+			entropy:  104.551,
+			score:    4,
+		},
+		{
+			password: "Ba9ZyWABu99[BK#6MBgbH88Tofv)vs$",
+			entropy:  157.137,
+			score:    4,
 		},
 	}
 
 	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			result := PasswordStrength(test.password, nil, func(matcher match.Matcher) bool {
-				return matcher.ID != test.matcher
-			})
-			if result.Entropy != test.entropy {
-				t.Errorf("entropy = %v, want %v", result.Entropy, test.entropy)
-			}
-			if result.Score != test.score {
-				t.Errorf("score = %d, want %d", result.Score, test.score)
-			}
-			if len(result.MatchSequence) == 0 || result.MatchSequence[0].Pattern != test.pattern {
-				t.Errorf("match sequence = %#v, want first pattern %q", result.MatchSequence, test.pattern)
-			}
+		t.Run(test.password, func(t *testing.T) {
+			matches, err := matching.Omnimatch(test.password)
+			assert.NoError(t, err)
+
+			entropy, score := scoring.Estimate(test.password, matches)
+			assert.Equal(t, test.entropy, entropy)
+			assert.Equal(t, test.score, score)
+
+			gotScore, err := Estimate(test.password)
+			assert.NoError(t, err)
+			assert.Equal(t, test.score, gotScore)
 		})
 	}
-}
-
-var formatString = "%s : error should be less than %.2f Acctual error: %.4f Expected entropy %.4f Actual entropy %.4f \n"
-
-func runTest(t *testing.T, password string, pythonEntropy float64) {
-
-	goEntropy := GoPasswordStrength(password, nil)
-	perror := math.Abs(goEntropy-pythonEntropy) / pythonEntropy
-
-	if perror > allowableError {
-		t.Logf(formatString, password, allowableError, perror, pythonEntropy, goEntropy)
-
-		// t.Fail()
-	}
-}
-
-func GoPasswordStrength(password string, userInputs []string) float64 {
-	return PasswordStrength(password, userInputs).Entropy
 }

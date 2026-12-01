@@ -7,7 +7,8 @@ import (
 )
 
 func TestLoadLists(t *testing.T) {
-	lists := LoadLists()
+	lists, err := LoadLists()
+	assert.NoError(t, err)
 	assert.Len(t, lists, 5)
 	for _, name := range []string{"MaleNames", "FemaleNames", "Surname", "English", "Passwords"} {
 		list, ok := lists[name]

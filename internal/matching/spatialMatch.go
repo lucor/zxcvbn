@@ -3,17 +3,10 @@ package matching
 import (
 	"strings"
 
-	"go.lucor.dev/zxcvbn/adjacency"
-	"go.lucor.dev/zxcvbn/entropy"
-	"go.lucor.dev/zxcvbn/match"
+	"go.lucor.dev/zxcvbn/internal/adjacency"
+	"go.lucor.dev/zxcvbn/internal/entropy"
+	"go.lucor.dev/zxcvbn/internal/match"
 )
-
-const spatialMatcherName = "SPATIAL"
-
-// FilterSpatialMatcher can be pass to zxcvbn-go.PasswordStrength to skip that matcher
-func FilterSpatialMatcher(m match.Matcher) bool {
-	return m.ID == spatialMatcherName
-}
 
 func spatialMatch(password string) (matches []match.Match) {
 	for _, graph := range adjacencyGraphs {

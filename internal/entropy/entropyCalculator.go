@@ -1,9 +1,9 @@
 package entropy
 
 import (
-	"go.lucor.dev/zxcvbn/adjacency"
-	"go.lucor.dev/zxcvbn/match"
-	"go.lucor.dev/zxcvbn/utils/math"
+	"go.lucor.dev/zxcvbn/internal/adjacency"
+	"go.lucor.dev/zxcvbn/internal/match"
+	"go.lucor.dev/zxcvbn/internal/utils/math"
 	"math"
 	"regexp"
 	"unicode"

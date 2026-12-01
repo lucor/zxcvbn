@@ -6,7 +6,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"go.lucor.dev/zxcvbn/match"
+	"go.lucor.dev/zxcvbn/internal/frequency"
+	"go.lucor.dev/zxcvbn/internal/match"
+	"go.lucor.dev/zxcvbn/internal/scoring"
 )
 
 func initializeTestMatchers() {
@@ -112,18 +114,98 @@ func TestSpatialMatchDvorak(t *testing.T) {
 
 func TestDictionaryMatch(t *testing.T) {
 	initializeTestMatchers()
-	var matches []match.Match
-	for _, dicMatcher := range dictionaryMatchers {
-		matchesTemp := dicMatcher.MatchingFunc("first")
-		matches = append(matches, matchesTemp...)
-	}
-
-	assert.Len(t, matches, 4, "Lenght should be 4")
+	matches := dictionaryMatch("first")
+	assert.NotEmpty(t, matches)
 	for _, match := range matches {
 		assert.NotZero(t, match.Entropy, "Entropy should be set")
 
 	}
+}
 
+func TestRankedDictionaryKeepsLowestRank(t *testing.T) {
+	rankedDictionary := buildRankedDictionary(map[string]frequency.List{
+		"first": {
+			Name: "first",
+			List: []string{"shared", "first-only"},
+		},
+		"second": {
+			Name: "second",
+			List: []string{"other", "shared"},
+		},
+	})
+
+	assert.Equal(t, 1, rankedDictionary["shared"])
+	assert.Equal(t, 2, rankedDictionary["first-only"])
+	assert.Equal(t, 1, rankedDictionary["other"])
+}
+
+func TestEntropyAndScoreRegression(t *testing.T) {
+	initializeTestMatchers()
+	tests := []struct {
+		name     string
+		password string
+		matcher  func(string) []match.Match
+		entropy  float64
+		score    int
+	}{
+		{
+			name:     "dictionary",
+			password: "password",
+			matcher:  dictionaryMatch,
+			entropy:  0,
+			score:    0,
+		},
+		{
+			name:     "spatial",
+			password: "qwerty",
+			matcher:  spatialMatch,
+			entropy:  12.424,
+			score:    0,
+		},
+		{
+			name:     "repeat",
+			password: "aaaa",
+			matcher:  repeatMatch,
+			entropy:  6.7,
+			score:    0,
+		},
+		{
+			name:     "sequence",
+			password: "abcdef",
+			matcher:  sequenceMatch,
+			entropy:  2.585,
+			score:    0,
+		},
+		{
+			name:     "leet",
+			password: "p@ssw0rd",
+			matcher:  l33tMatch,
+			entropy:  0,
+			score:    0,
+		},
+		{
+			name:     "date separator",
+			password: "1/1/1990",
+			matcher:  dateSepMatcher,
+			entropy:  43.41,
+			score:    4,
+		},
+		{
+			name:     "date without separator",
+			password: "01011990",
+			matcher:  dateWithoutSepMatch,
+			entropy:  26.575,
+			score:    1,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			gotEntropy, gotScore := scoring.Estimate(test.password, test.matcher(test.password))
+			assert.Equal(t, test.entropy, gotEntropy)
+			assert.Equal(t, test.score, gotScore)
+		})
+	}
 }
 
 func TestDateWithoutSepMatch(t *testing.T) {

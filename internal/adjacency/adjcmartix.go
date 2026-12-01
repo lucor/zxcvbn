@@ -6,7 +6,7 @@ import (
 	"io/fs"
 	"sync"
 
-	"go.lucor.dev/zxcvbn/data"
+	"go.lucor.dev/zxcvbn/internal/data"
 )
 
 const (

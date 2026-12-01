@@ -2,8 +2,8 @@ package entropy
 
 import (
 	"github.com/stretchr/testify/assert"
-	"go.lucor.dev/zxcvbn/adjacency"
-	"go.lucor.dev/zxcvbn/match"
+	"go.lucor.dev/zxcvbn/internal/adjacency"
+	"go.lucor.dev/zxcvbn/internal/match"
 	"testing"
 )
 

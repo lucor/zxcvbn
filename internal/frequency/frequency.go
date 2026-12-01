@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 
-	"go.lucor.dev/zxcvbn/data"
+	"go.lucor.dev/zxcvbn/internal/data"
 )
 
 // List holds a frequency list
@@ -15,7 +15,7 @@ type List struct {
 }
 
 // LoadLists reads the embedded frequency lists.
-func LoadLists() map[string]List {
+func LoadLists() (map[string]List, error) {
 	items := []struct {
 		name string
 		path string
@@ -45,15 +45,15 @@ func LoadLists() map[string]List {
 	for _, item := range items {
 		content, err := fs.ReadFile(data.Assets, item.path)
 		if err != nil {
-			panic(fmt.Errorf("read embedded frequency list %q: %w", item.path, err))
+			return nil, fmt.Errorf("read embedded frequency list %q: %w", item.path, err)
 		}
 		list, err := getStringList(content, item.name)
 		if err != nil {
-			panic(err)
+			return nil, err
 		}
 		lists[item.name] = list
 	}
-	return lists
+	return lists, nil
 }
 
 func getStringList(content []byte, name string) (List, error) {

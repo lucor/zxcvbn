@@ -3,18 +3,9 @@ package matching
 import (
 	"strings"
 
-	"go.lucor.dev/zxcvbn/adjacency"
-	"go.lucor.dev/zxcvbn/entropy"
-	"go.lucor.dev/zxcvbn/match"
+	"go.lucor.dev/zxcvbn/internal/entropy"
+	"go.lucor.dev/zxcvbn/internal/match"
 )
-
-// L33TMatcherName id
-const L33TMatcherName = adjacency.LeetGraph
-
-// FilterL33tMatcher can be pass to zxcvbn-go.PasswordStrength to skip that matcher
-func FilterL33tMatcher(m match.Matcher) bool {
-	return m.ID == L33TMatcherName
-}
 
 func l33tMatch(password string) []match.Match {
 	permutations := getPermutations(password)
@@ -22,9 +13,7 @@ func l33tMatch(password string) []match.Match {
 	var matches []match.Match
 
 	for _, permutation := range permutations {
-		for _, mather := range dictionaryMatchers {
-			matches = append(matches, mather.MatchingFunc(permutation)...)
-		}
+		matches = append(matches, dictionaryMatch(permutation)...)
 	}
 
 	for _, match := range matches {
