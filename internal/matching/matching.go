@@ -1,6 +1,7 @@
 package matching
 
 import (
+	"sort"
 	"strings"
 	"sync"
 
@@ -10,13 +11,14 @@ import (
 )
 
 var (
-	rankedDictionary map[string]int
-	matchers         []func(string) []match.Match
-	adjacencyGraphs  []adjacency.Graph
-	l33tTable        adjacency.Graph
-	matchersOnce     sync.Once
-	matchersErr      error
-	sequences        = map[string]string{
+	rankedDictionary  []dictionaryEntry
+	leetSubstitutions map[rune][]rune
+	matchers          []func(string) []match.Match
+	adjacencyGraphs   []adjacency.Graph
+	l33tTable         adjacency.Graph
+	matchersOnce      sync.Once
+	matchersErr       error
+	sequences         = map[string]string{
 		"lower":  "abcdefghijklmnopqrstuvwxyz",
 		"upper":  "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
 		"digits": "0123456789",
@@ -47,6 +49,7 @@ func loadMatchers() {
 	rankedDictionary = buildRankedDictionary(lists)
 
 	l33tTable = adjacency.GetGraph(adjacency.LeetGraph)
+	leetSubstitutions = buildLeetSubstitutions(l33tTable.Graph)
 
 	adjacencyGraphs = append(adjacencyGraphs, adjacency.GetGraph(adjacency.KeyboardQwerty))
 	adjacencyGraphs = append(adjacencyGraphs, adjacency.GetGraph(adjacency.KeyboardDvorak))
@@ -64,16 +67,30 @@ func loadMatchers() {
 	}
 }
 
-func buildRankedDictionary(lists map[string]frequency.List) map[string]int {
-	rankedDictionary := make(map[string]int)
+type dictionaryEntry struct {
+	word string
+	rank int
+}
+
+// buildRankedDictionary merges frequency lists and sorts words by name.
+func buildRankedDictionary(lists map[string]frequency.List) []dictionaryEntry {
+	ranks := make(map[string]int)
 	for _, list := range lists {
 		for index, word := range list.List {
 			word = strings.ToLower(word)
 			rank := index + 1
-			if current, ok := rankedDictionary[word]; !ok || rank < current {
-				rankedDictionary[word] = rank
+			if current, ok := ranks[word]; !ok || rank < current {
+				ranks[word] = rank
 			}
 		}
 	}
+
+	rankedDictionary := make([]dictionaryEntry, 0, len(ranks))
+	for word, rank := range ranks {
+		rankedDictionary = append(rankedDictionary, dictionaryEntry{word: word, rank: rank})
+	}
+	sort.Slice(rankedDictionary, func(i, j int) bool {
+		return rankedDictionary[i].word < rankedDictionary[j].word
+	})
 	return rankedDictionary
 }

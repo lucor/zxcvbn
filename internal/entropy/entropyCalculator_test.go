@@ -63,6 +63,16 @@ func TestRepeatMatchEntropyCalculation(t *testing.T) {
 	assert.Equal(t, 7.022367813028454, entropy)
 }
 
+func TestExtraLeetEntropyIncludesFinalCharacter(t *testing.T) {
+	leetMatch := match.Match{
+		I:     0,
+		J:     2,
+		Token: "aaa",
+	}
+
+	assert.Equal(t, 2.807354922057604, ExtraLeetEntropy(leetMatch, "@a@"))
+}
+
 func TestSequenceCalculation(t *testing.T) {
 	matchLower := match.Match{
 		Pattern: "sequence",

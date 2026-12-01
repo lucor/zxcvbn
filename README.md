@@ -6,6 +6,8 @@ This fork is based on [nbutton23/zxcvbn-go](https://github.com/nbutton23/zxcvbn-
 
 Passwords are processed as UTF-8 code points without normalization, so combining sequences count as multiple code points. This changes indexing and length handling, not the original entropy model or character-set cardinalities. Dictionary and keyboard matching use the bundled data and layouts; date and leetspeak matching retain their existing ASCII patterns.
 
+Dictionary and leetspeak matching share one sorted dictionary index. Both narrow the candidate range as they check each character, and dictionary matching stops when no words share the current prefix. Leetspeak matching adds substitution entropy and keeps the lowest-entropy match for each interval. Substitutions remain limited to the bundled table.
+
 ## Use
 
 Install the module:

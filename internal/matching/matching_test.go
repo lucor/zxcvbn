@@ -2,6 +2,7 @@ package matching
 
 import (
 	"log"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -230,9 +231,42 @@ func TestRankedDictionaryKeepsLowestRank(t *testing.T) {
 		},
 	})
 
-	assert.Equal(t, 1, rankedDictionary["shared"])
-	assert.Equal(t, 2, rankedDictionary["first-only"])
-	assert.Equal(t, 1, rankedDictionary["other"])
+	assert.Equal(t, []dictionaryEntry{
+		{word: "first-only", rank: 2},
+		{word: "other", rank: 1},
+		{word: "shared", rank: 1},
+	}, rankedDictionary)
+}
+
+var dictionaryBuildSink struct {
+	ranked []dictionaryEntry
+}
+
+func BenchmarkDictionaryIndexInitialization(b *testing.B) {
+	lists, err := frequency.LoadLists()
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		ranked := buildRankedDictionary(lists)
+		dictionaryBuildSink.ranked = ranked
+	}
+	b.StopTimer()
+
+	dictionaryBuildSink = struct{ ranked []dictionaryEntry }{}
+	runtime.GC()
+	var before runtime.MemStats
+	runtime.ReadMemStats(&before)
+	runtime.KeepAlive(lists)
+	ranked := buildRankedDictionary(lists)
+	dictionaryBuildSink.ranked = ranked
+	runtime.GC()
+	var after runtime.MemStats
+	runtime.ReadMemStats(&after)
+	runtime.KeepAlive(lists)
+	b.ReportMetric(float64(int64(after.HeapAlloc)-int64(before.HeapAlloc)), "retained-B")
 }
 
 func TestEntropyAndScoreRegression(t *testing.T) {
@@ -276,7 +310,7 @@ func TestEntropyAndScoreRegression(t *testing.T) {
 			name:     "leet",
 			password: "p@ssw0rd",
 			matcher:  l33tMatch,
-			entropy:  0,
+			entropy:  6.539,
 			score:    0,
 		},
 		{

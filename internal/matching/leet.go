@@ -1,224 +1,172 @@
 package matching
 
 import (
-	"strings"
+	"sort"
+	"unicode"
+	"unicode/utf8"
 
 	"go.lucor.dev/zxcvbn/internal/entropy"
 	"go.lucor.dev/zxcvbn/internal/match"
 )
 
+type matchInterval struct {
+	i int
+	j int
+}
+
+type dictionaryRange struct {
+	start int
+	end   int
+}
+
+type leetMatcher struct {
+	password      string
+	passwordRunes []rune
+	substitutions map[rune][]rune
+	assignments   map[rune]rune
+	token         []rune
+	matches       []match.Match
+	matchIndexes  map[matchInterval]int
+}
+
+// l33tMatch finds dictionary words that match the password with leetspeak substitutions.
 func l33tMatch(password string) []match.Match {
-	permutations := getPermutations(password)
-
-	var matches []match.Match
-
-	for _, permutation := range permutations {
-		matches = append(matches, dictionaryMatch(permutation)...)
+	passwordRunes := []rune(password)
+	hasSubstitution := false
+	for _, char := range passwordRunes {
+		if len(leetSubstitutions[char]) > 0 {
+			hasSubstitution = true
+			break
+		}
+	}
+	if !hasSubstitution {
+		return nil
 	}
 
-	for _, match := range matches {
-		match.Entropy += entropy.ExtraLeetEntropy(match, password)
-		match.DictionaryName = match.DictionaryName + "_3117"
+	matcher := leetMatcher{
+		password:      password,
+		passwordRunes: passwordRunes,
+		substitutions: leetSubstitutions,
+		assignments:   make(map[rune]rune),
+		matchIndexes:  make(map[matchInterval]int),
+	}
+	for start := range passwordRunes {
+		clear(matcher.assignments)
+		matcher.token = matcher.token[:0]
+		matcher.walk(start, start, 0, dictionaryRange{end: len(rankedDictionary)}, false)
 	}
 
-	return matches
+	return matcher.matches
 }
 
-// This function creates a list of permutations based on a fixed table stored on data. The table
-// will be reduced in order to proceed in the function using only relevant values (see
-// relevantL33tSubtable).
-func getPermutations(password string) []string {
-	substitutions := relevantL33tSubtable(password)
-	permutations := getAllPermutationsOfLeetSubstitutions(password, substitutions)
-	return permutations
-}
+// buildLeetSubstitutions reverses the leetspeak table for quick character lookup.
+func buildLeetSubstitutions(graph map[string][]string) map[rune][]rune {
+	keys := make([]string, 0, len(graph))
+	for key := range graph {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
 
-// This function loads the table from data but only keep in memory the values that are present
-// inside the provided password.
-func relevantL33tSubtable(password string) map[string][]string {
-	relevantSubs := make(map[string][]string)
-	for key, values := range l33tTable.Graph {
-		for _, value := range values {
-			if strings.Contains(password, value) {
-				relevantSubs[key] = append(relevantSubs[key], value)
+	substitutions := make(map[rune][]rune)
+	for _, key := range keys {
+		keyRunes := []rune(key)
+		if len(keyRunes) != 1 {
+			continue
+		}
+		for _, encoded := range graph[key] {
+			encodedRunes := []rune(encoded)
+			if len(encodedRunes) == 1 {
+				substitutions[encodedRunes[0]] = append(substitutions[encodedRunes[0]], keyRunes[0])
 			}
 		}
 	}
-
-	return relevantSubs
+	return substitutions
 }
 
-// This function creates the list of permutations of a given password using the provided table as
-// reference for its operation.
-func getAllPermutationsOfLeetSubstitutions(password string, table map[string][]string) []string {
-	result := []string{}
-
-	// create a list of tables without conflicting keys/values (this happens for "|", "7" and "1")
-	noConflictsTables := createListOfMapsWithoutConflicts(table)
-	for _, noConflictsTable := range noConflictsTables {
-		substitutionsMaps := createSubstitutionsMapsFromTable(noConflictsTable)
-		for _, substitutionsMap := range substitutionsMaps {
-			newValue := createWordForSubstitutionMap(password, substitutionsMap)
-			if !stringSliceContainsValue(result, newValue) {
-				result = append(result, newValue)
-			}
+// walk follows dictionary branches that match the current character or its substitutions.
+// It keeps one consistent letter choice for each substituted character while exploring a word.
+func (matcher *leetMatcher) walk(start, position, byteDepth int, candidates dictionaryRange, usedSubstitution bool) {
+	if candidates.start < candidates.end && byteDepth > 0 {
+		entry := rankedDictionary[candidates.start]
+		if len(entry.word) == byteDepth && usedSubstitution {
+			matcher.addMatch(start, position-1, entry.rank)
 		}
 	}
+	if position == len(matcher.passwordRunes) {
+		return
+	}
 
-	return result
-}
+	char := matcher.passwordRunes[position]
+	// First try the character as written, then try each allowed leetspeak replacement.
+	lowerChar := unicode.ToLower(char)
+	if next := narrowDictionaryRange(rankedDictionary, candidates, byteDepth, lowerChar); next.start < next.end {
+		matcher.token = append(matcher.token, char)
+		matcher.walk(start, position+1, byteDepth+utf8.RuneLen(lowerChar), next, usedSubstitution)
+		matcher.token = matcher.token[:len(matcher.token)-1]
+	}
 
-// Create the possible list of maps removing the conflicts from it. As an example, the value "|"
-// may represent "i" and "l". For each representation of the conflicting value, a new map is
-// created. This may grow exponencialy according to the number of conflicts. The number of maps
-// returned by this function may be reduced if the relevantL33tSubtable function was called to
-// identify only relevant items.
-func createListOfMapsWithoutConflicts(table map[string][]string) []map[string][]string {
-	// the resulting list starts with the provided table
-	result := []map[string][]string{}
-	result = append(result, table)
-
-	// iterate over the list of conflicts in order to expand the maps for each one
-	conflicts := retrieveConflictsListFromTable(table)
-	for _, value := range conflicts {
-		newMapList := []map[string][]string{}
-
-		// for each conflict a new list of maps will be created for every already known map
-		for _, currentMap := range result {
-			newMaps := createDifferentMapsForLeetChar(currentMap, value)
-			newMapList = append(newMapList, newMaps...)
+	for _, replacement := range matcher.substitutions[char] {
+		assigned, hasAssignment := matcher.assignments[char]
+		if hasAssignment && assigned != replacement {
+			continue
 		}
 
-		result = newMapList
-	}
-
-	return result
-}
-
-// This function retrieves the list of values that appear for one or more keys. This is usefull to
-// know which l33t chars can represent more than one letter.
-func retrieveConflictsListFromTable(table map[string][]string) []string {
-	result := []string{}
-	foundValues := []string{}
-
-	for _, values := range table {
-		for _, value := range values {
-			if stringSliceContainsValue(foundValues, value) {
-				// only add on results if it was not identified as conflict before
-				if !stringSliceContainsValue(result, value) {
-					result = append(result, value)
-				}
-			} else {
-				foundValues = append(foundValues, value)
-			}
+		next := narrowDictionaryRange(rankedDictionary, candidates, byteDepth, replacement)
+		if next.start == next.end {
+			continue
 		}
-	}
-
-	return result
-}
-
-// This function aims to create different maps for a given char if this char represents a conflict.
-// If the specified char is not a conflit one, the same map will be returned. In scenarios which
-// the provided char can not be found on map, an empty list will be returned. This function was
-// designed to be used on conflicts situations.
-func createDifferentMapsForLeetChar(table map[string][]string, leetChar string) []map[string][]string {
-	result := []map[string][]string{}
-
-	keysWithSameValue := retrieveListOfKeysWithSpecificValueFromTable(table, leetChar)
-	for _, key := range keysWithSameValue {
-		newMap := copyMapRemovingSameValueFromOtherKeys(table, key, leetChar)
-		result = append(result, newMap)
-	}
-
-	return result
-}
-
-// This function retrieves the list of keys that can be represented using the given value.
-func retrieveListOfKeysWithSpecificValueFromTable(table map[string][]string, valueToFind string) []string {
-	result := []string{}
-
-	for key, values := range table {
-		for _, value := range values {
-			if value == valueToFind && !stringSliceContainsValue(result, key) {
-				result = append(result, key)
-			}
-		}
-	}
-
-	return result
-}
-
-// This function returns a lsit of substitution map from a given table. Each map in the result will
-// provide only one representation for each value. As an example, if the provided map contains the
-// values "@" and "4" in the possibilities to represent "a", two maps will be created where one
-// will contain "a" mapping to "@" and the other one will provide "a" mapping to "4".
-func createSubstitutionsMapsFromTable(table map[string][]string) []map[string]string {
-	result := []map[string]string{{"": ""}}
-
-	for key, values := range table {
-		newResult := []map[string]string{}
-
-		for _, mapInCurrentResult := range result {
-			for _, value := range values {
-				newMapForValue := copyMap(mapInCurrentResult)
-				newMapForValue[key] = value
-				newResult = append(newResult, newMapForValue)
-			}
+		if !hasAssignment {
+			matcher.assignments[char] = replacement
 		}
 
-		result = newResult
-	}
+		matcher.token = append(matcher.token, replacement)
+		matcher.walk(start, position+1, byteDepth+utf8.RuneLen(replacement), next, true)
+		matcher.token = matcher.token[:len(matcher.token)-1]
 
-	// verification to make sure that the slice was filled
-	if len(result) == 1 && len(result[0]) == 1 && result[0][""] == "" {
-		return []map[string]string{}
-	}
-
-	return result
-}
-
-// This function replaces the values provided on substitution map over the provided word.
-func createWordForSubstitutionMap(word string, substitutionMap map[string]string) string {
-	result := word
-	for key, value := range substitutionMap {
-		result = strings.Replace(result, value, key, -1)
-	}
-
-	return result
-}
-
-func stringSliceContainsValue(slice []string, value string) bool {
-	for _, valueInSlice := range slice {
-		if valueInSlice == value {
-			return true
+		if !hasAssignment {
+			delete(matcher.assignments, char)
 		}
 	}
-
-	return false
 }
 
-func copyMap(table map[string]string) map[string]string {
-	result := make(map[string]string)
-
-	for key, value := range table {
-		result[key] = value
+// narrowDictionaryRange keeps only words with the requested rune at this prefix position.
+func narrowDictionaryRange(entries []dictionaryEntry, candidates dictionaryRange, byteDepth int, char rune) dictionaryRange {
+	start := candidates.start
+	if start < candidates.end && len(entries[start].word) <= byteDepth {
+		start++
 	}
-
-	return result
+	end := candidates.end
+	first := start + sort.Search(end-start, func(offset int) bool {
+		candidate, _ := utf8.DecodeRuneInString(entries[start+offset].word[byteDepth:])
+		return candidate >= char
+	})
+	last := first + sort.Search(end-first, func(offset int) bool {
+		candidate, _ := utf8.DecodeRuneInString(entries[first+offset].word[byteDepth:])
+		return candidate > char
+	})
+	return dictionaryRange{start: first, end: last}
 }
 
-// This function creates a new map based on the one provided but excluding possible representations
-// of the same value on other keys.
-func copyMapRemovingSameValueFromOtherKeys(table map[string][]string, keyToFix string, valueToFix string) map[string][]string {
-	result := make(map[string][]string)
+// addMatch records a dictionary match and keeps the lower-entropy match for its interval.
+func (matcher *leetMatcher) addMatch(start, end, rank int) {
+	candidate := match.Match{
+		Pattern:        "dictionary",
+		I:              start,
+		J:              end,
+		Token:          string(matcher.token),
+		DictionaryName: "dictionary_3117",
+	}
+	candidate.Entropy = entropy.DictionaryEntropy(candidate, float64(rank))
+	candidate.Entropy += entropy.ExtraLeetEntropy(candidate, matcher.password)
 
-	for key, values := range table {
-		for _, value := range values {
-			if !(value == valueToFix && key != keyToFix) {
-				result[key] = append(result[key], value)
-			}
+	interval := matchInterval{i: start, j: end}
+	if index, ok := matcher.matchIndexes[interval]; ok {
+		if candidate.Entropy < matcher.matches[index].Entropy {
+			matcher.matches[index] = candidate
 		}
+		return
 	}
 
-	return result
+	matcher.matchIndexes[interval] = len(matcher.matches)
+	matcher.matches = append(matcher.matches, candidate)
 }

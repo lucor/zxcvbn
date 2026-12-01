@@ -181,7 +181,7 @@ func ExtraLeetEntropy(match match.Match, password string) float64 {
 	var unsub float64
 	passwordRunes := []rune(password)
 	tokenRunes := []rune(match.Token)
-	subPassword := passwordRunes[match.I:match.J]
+	subPassword := passwordRunes[match.I : match.J+1]
 	for index, char := range subPassword {
 		if char != tokenRunes[index] {
 			subsitutions++

@@ -26,8 +26,8 @@ func TestEstimate(t *testing.T) {
 		},
 		{
 			password: "Tr0ub4dour&3",
-			entropy:  28.435,
-			score:    2,
+			entropy:  35.895,
+			score:    3,
 		},
 		{
 			password: "qwER43@!",
@@ -41,13 +41,13 @@ func TestEstimate(t *testing.T) {
 		},
 		{
 			password: "coRrecth0rseba++ery9.23.2007staple$",
-			entropy:  73.017,
+			entropy:  85.825,
 			score:    4,
 		},
 		{
 			password: "D0g..................",
-			entropy:  19.678,
-			score:    0,
+			entropy:  22.485,
+			score:    1,
 		},
 		{
 			password: "abcdefghijk987654321",
@@ -86,12 +86,12 @@ func TestEstimate(t *testing.T) {
 		},
 		{
 			password: "briansmith4mayor",
-			entropy:  17.64,
+			entropy:  18.64,
 			score:    0,
 		},
 		{
 			password: "password1",
-			entropy:  1,
+			entropy:  2,
 			score:    0,
 		},
 		{
@@ -106,8 +106,8 @@ func TestEstimate(t *testing.T) {
 		},
 		{
 			password: "ScoRpi0ns",
-			entropy:  19.388,
-			score:    0,
+			entropy:  24.597,
+			score:    1,
 		},
 		{
 			password: "do you know",
@@ -166,18 +166,18 @@ func TestEstimate(t *testing.T) {
 		},
 		{
 			password: "ros3bud99",
-			entropy:  18.276,
-			score:    0,
+			entropy:  23.134,
+			score:    1,
 		},
 		{
 			password: "r0s3bud99",
-			entropy:  18.276,
-			score:    0,
+			entropy:  24.276,
+			score:    1,
 		},
 		{
 			password: "R0$38uD99",
-			entropy:  25.934,
-			score:    1,
+			entropy:  32.564,
+			score:    2,
 		},
 		{
 			password: "verlineVANDERMARK",
@@ -196,7 +196,7 @@ func TestEstimate(t *testing.T) {
 		},
 		{
 			password: "Ba9ZyWABu99[BK#6MBgbH88Tofv)vs$",
-			entropy:  157.137,
+			entropy:  163.851,
 			score:    4,
 		},
 	}
@@ -214,6 +214,20 @@ func TestEstimate(t *testing.T) {
 			assert.NoError(t, err)
 			assert.Equal(t, test.score, gotScore)
 		})
+	}
+}
+
+func BenchmarkEstimate(b *testing.B) {
+	passwords := []string{
+		"Tr0ub4dour&3",
+		"p@ssw0rdp@ssw0rdp@ssw0rd",
+		"a long passphrase with several words and 1234",
+	}
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		if _, err := Estimate(passwords[i%len(passwords)]); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
