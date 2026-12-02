@@ -1,6 +1,6 @@
 # zxcvbn
 
-A simple, low resource password strength estimator maintained for [Paw](https://paw.pm). It has no runtime dependencies outside the Go standard library and preserves the original zxcvbn scoring model.
+A low-resource password strength estimator maintained for [Paw](https://paw.pm). It has no runtime dependencies outside the Go standard library and uses the original zxcvbn scoring model, not the current upstream JavaScript implementation.
 
 This fork is based on [nbutton23/zxcvbn-go](https://github.com/nbutton23/zxcvbn-go), a Go port of Dropbox's [zxcvbn](https://github.com/dropbox/zxcvbn). It keeps the original dictionaries and matchers while focusing the API on the score Paw needs.
 
@@ -41,6 +41,8 @@ func main() {
 
 The API is intentionally focused on the score Paw uses. It does not accept custom dictionaries or matcher filters and does not return entropy, match details, or crack-time estimates.
 
+`Estimate` accepts valid UTF-8 passwords up to 256 Unicode code points and returns an error for invalid UTF-8 or longer input. It does not truncate passwords. An empty password returns score 0 without loading the dictionaries.
+
 ## Development
 
 Routine tasks use [mise](https://mise.jdx.dev):
@@ -52,6 +54,7 @@ mise run lint    # go vet and staticcheck
 mise run vuln    # check dependencies for known vulnerabilities
 mise run test    # run tests
 mise run check   # format check, lint, and tests
+mise run fuzz    # run native Go fuzzing for 60 seconds
 ```
 
 ## License

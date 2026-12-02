@@ -28,3 +28,6 @@ run = "go test -race ./..."
 [tasks.check]
 description = "Run routine validation"
 run = "test -z \"$(gofmt -l .)\" && go vet ./... && go tool staticcheck ./... && go test ./..."
+[tasks.fuzz]
+description = "Run fuzz tests"
+run = "go test -run='^$' -fuzz='^FuzzEstimate$' -fuzztime=60s -fuzzminimizetime=1s -parallel=1"

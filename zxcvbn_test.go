@@ -1,6 +1,7 @@
 package zxcvbn
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -228,6 +229,36 @@ func BenchmarkEstimate(b *testing.B) {
 		if _, err := Estimate(passwords[i%len(passwords)]); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+func BenchmarkEstimateWorstCases(b *testing.B) {
+	passwords := []struct {
+		name     string
+		password string
+	}{
+		{
+			name:     "maximum_length",
+			password: strings.Repeat("x", maxPasswordCodePoints),
+		},
+		{
+			name:     "maximum_length_repeated_dictionary_prefix",
+			password: strings.Repeat("a", maxPasswordCodePoints),
+		},
+		{
+			name:     "maximum_length_ambiguous_leetspeak",
+			password: strings.Repeat("|1", maxPasswordCodePoints/2),
+		},
+	}
+	for _, test := range passwords {
+		b.Run(test.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				if _, err := Estimate(test.password); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }
 
